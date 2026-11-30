@@ -59,9 +59,10 @@ export default async (req) => {
       if (!rest || !hall || !slot || !DATE.test(String(b.date || ""))) return J({ error: "bad" }, 400);
       const g = int(b.g);
       if (g < int(hall.min) || g > int(hall.cap)) return J({ error: "guests" }, 400);
-      const menu = (rest.menus || []).find((x) => x.t === b.type && x.n === b.menu);
-      if (!menu) return J({ error: "menu" }, 400);
-      const pp = Math.round(int(menu.p) * (Number(hall.k) || 1));
+      const types = (rest.menus || []).map((x) => x.t);
+      if (!types.includes(b.type)) return J({ error: "menu" }, 400);
+      const pp = int(b.pp); // 1 адамға баға — оператор еркін енгізеді
+      if (pp < 100 || pp > 10000000) return J({ error: "price" }, 400);
       const chosen = Array.isArray(b.extras) ? b.extras : [];
       const ex = (rest.extras || []).filter((x) => chosen.includes(x.n) || int(x.p) === 0);
       const total = g * pp + ex.reduce((s, x) => s + int(x.p), 0);
@@ -74,7 +75,7 @@ export default async (req) => {
                    ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name`;
       const rows = await db.sql`
         INSERT INTO bookings (date, slot, r, h, rn, hn, type, g, menu, pp, extras, total, av, name, phone, c, status)
-        VALUES (${b.date}, ${slot.id}, ${rest.id}, ${hall.id}, ${rest.name}, ${hall.n}, ${menu.t}, ${g}, ${menu.n}, ${pp},
+        VALUES (${b.date}, ${slot.id}, ${rest.id}, ${hall.id}, ${rest.name}, ${hall.n}, ${b.type}, ${g}, ${''}, ${pp},
                 ${JSON.stringify(ex.map((x) => x.n))}::jsonb, ${total}, ${Math.min(int(b.av), total)}, ${name}, ${phone},
                 ${str(b.c, 300)}, ${status})
         ON CONFLICT (date, slot, r, h) DO NOTHING
