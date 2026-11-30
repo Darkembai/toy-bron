@@ -1,0 +1,127 @@
+// Той брондау — API (Netlify Function + Netlify Database)
+import { getDatabase } from "@netlify/database";
+
+const db = getDatabase();
+const J = (d, s = 200) => Response.json(d, { status: s });
+const str = (v, n = 200) => String(v ?? "").trim().slice(0, n);
+const int = (v) => Math.max(0, Math.round(Number(v) || 0));
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const STATUSES = ["reserved", "paid", "done"];
+
+// +7XXXXXXXXXX түріне келтіру
+function normPhone(v) {
+  let d = String(v ?? "").replace(/\D/g, "");
+  if (d.length === 11 && d[0] === "8") d = "7" + d.slice(1);
+  if (d.length === 10) d = "7" + d;
+  return d ? "+" + d : "";
+}
+
+async function getConfig() {
+  const rows = await db.sql`SELECT value FROM settings WHERE key = 'config'`;
+  return rows[0]?.value || null;
+}
+
+export default async (req) => {
+  const P = Netlify.env.get("APP_PASSWORD");
+  const A = Netlify.env.get("ADMIN_PASSWORD");
+  if (!P || !A) return J({ error: "not_configured" }, 500);
+
+  const pass = req.headers.get("x-pass") || "";
+  const role = pass === A ? "admin" : pass === P ? "op" : null;
+  if (!role) return J({ error: "auth" }, 401);
+
+  const parts = new URL(req.url).pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
+  const m = req.method;
+
+  try {
+    // Барлық деректер
+    if (parts[0] === "data" && m === "GET") {
+      const [config, bookings, clients] = await Promise.all([
+        getConfig(),
+        db.sql`SELECT id, date, slot, r, h, rn, hn, type, g, menu, pp, extras, total, av, name, phone, c, status, created_at
+               FROM bookings ORDER BY date, slot`,
+        db.sql`SELECT c.phone, c.name, c.note, COUNT(b.id)::int AS n,
+                      COALESCE(SUM(b.total), 0)::float8 AS sum, MAX(b.date) AS last
+               FROM clients c LEFT JOIN bookings b ON b.phone = c.phone
+               GROUP BY c.phone, c.name, c.note
+               ORDER BY MAX(b.date) DESC NULLS LAST, c.name`,
+      ]);
+      return J({ role, config, bookings, clients });
+    }
+
+    // Жаңа бронь (баға серверде қайта есептеледі)
+    if (parts[0] === "bookings" && !parts[1] && m === "POST") {
+      const b = await req.json();
+      const cfg = await getConfig();
+      const rest = cfg?.rests?.find((x) => x.id === b.r);
+      const hall = rest?.halls?.find((x) => x.id === b.h);
+      const slot = cfg?.slots?.find((x) => x.id === b.slot);
+      if (!rest || !hall || !slot || !DATE.test(String(b.date || ""))) return J({ error: "bad" }, 400);
+      const g = int(b.g);
+      if (g < int(hall.min) || g > int(hall.cap)) return J({ error: "guests" }, 400);
+      const menu = (rest.menus || []).find((x) => x.t === b.type && x.n === b.menu);
+      if (!menu) return J({ error: "menu" }, 400);
+      const pp = Math.round(int(menu.p) * (Number(hall.k) || 1));
+      const chosen = Array.isArray(b.extras) ? b.extras : [];
+      const ex = (rest.extras || []).filter((x) => chosen.includes(x.n) || int(x.p) === 0);
+      const total = g * pp + ex.reduce((s, x) => s + int(x.p), 0);
+      const name = str(b.name, 100);
+      const phone = normPhone(b.phone);
+      if (!name || phone.length < 8) return J({ error: "contact" }, 400);
+      const status = b.status === "paid" ? "paid" : "reserved";
+
+      await db.sql`INSERT INTO clients (phone, name) VALUES (${phone}, ${name})
+                   ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name`;
+      const rows = await db.sql`
+        INSERT INTO bookings (date, slot, r, h, rn, hn, type, g, menu, pp, extras, total, av, name, phone, c, status)
+        VALUES (${b.date}, ${slot.id}, ${rest.id}, ${hall.id}, ${rest.name}, ${hall.n}, ${menu.t}, ${g}, ${menu.n}, ${pp},
+                ${JSON.stringify(ex.map((x) => x.n))}::jsonb, ${total}, ${Math.min(int(b.av), total)}, ${name}, ${phone},
+                ${str(b.c, 300)}, ${status})
+        ON CONFLICT (date, slot, r, h) DO NOTHING
+        RETURNING id`;
+      if (!rows.length) return J({ error: "taken" }, 409);
+      return J({ id: rows[0].id, total }, 201);
+    }
+
+    // Статус / аванс өзгерту
+    if (parts[0] === "bookings" && parts[1] && m === "PATCH") {
+      const b = await req.json();
+      const st = STATUSES.includes(b.status) ? b.status : null;
+      const av = b.av == null ? null : int(b.av);
+      const rows = await db.sql`UPDATE bookings
+        SET status = COALESCE(${st}::text, status), av = COALESCE(${av}::int, av)
+        WHERE id = ${int(parts[1])} RETURNING id`;
+      return rows.length ? J({ ok: true }) : J({ error: "not_found" }, 404);
+    }
+
+    // Броньнан бас тарту
+    if (parts[0] === "bookings" && parts[1] && m === "DELETE") {
+      await db.sql`DELETE FROM bookings WHERE id = ${int(parts[1])}`;
+      return J({ ok: true });
+    }
+
+    // Клиент ескертуі
+    if (parts[0] === "clients" && m === "PATCH") {
+      const b = await req.json();
+      await db.sql`UPDATE clients SET note = ${str(b.note, 500)} WHERE phone = ${str(b.phone, 30)}`;
+      return J({ ok: true });
+    }
+
+    // Баптау (тек әкімші)
+    if (parts[0] === "config" && m === "PUT") {
+      if (role !== "admin") return J({ error: "admin_only" }, 403);
+      const cfg = await req.json();
+      if (!cfg || !Array.isArray(cfg.rests) || !Array.isArray(cfg.slots)) return J({ error: "bad" }, 400);
+      await db.sql`INSERT INTO settings (key, value) VALUES ('config', ${JSON.stringify(cfg)}::jsonb)
+                   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+      return J({ ok: true });
+    }
+
+    return J({ error: "not_found" }, 404);
+  } catch (e) {
+    console.error(e);
+    return J({ error: "server" }, 500);
+  }
+};
+
+export const config = { path: "/api/*" };
