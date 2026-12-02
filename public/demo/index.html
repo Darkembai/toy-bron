@@ -80,7 +80,7 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0
 </form></div>
 <header><div class="hd"><div><h1>Той брондау <span style="font-size:.45em;background:#fff;color:var(--br);padding:3px 10px;border-radius:99px;vertical-align:middle">ДЕМО</span></h1><p id="hsub">Жүктелуде…</p></div><button class="out" id="logout">Демоны қалпына келтіру</button></div>
 <nav role="tablist"><button data-t="find" aria-selected="true">Бос зал</button><button data-t="cal">Күнтізбе</button><button data-t="list">Брондар</button><button data-t="cli">Клиенттер</button><button data-t="set">Баптау</button></nav></header>
-<main><p class="note" style="margin:0 2px 12px">Бұл — көрсетуге арналған демо. Мейрамхана, залдар мен брондар ойдан алынған. Енгізген деректеріңіз тек осы құрылғыда сақталады.</p>
+<main><p class="note" style="margin:0 2px 12px">Бұл — көрсетуге арналған демо. Залдар мен брондар ойдан алынған. Енгізген деректеріңіз тек осы құрылғыда сақталады.</p>
 <section id="v-find">
  <div class="bar">
   <label>Күні<input type="date" id="date"></label>
@@ -147,16 +147,16 @@ const allHalls=()=>((cfg&&cfg.rests)||[]).reduce((n,r)=>n+r.halls.length,0);
 
 /* API */
 /* DEMO: сервер жоқ, деректер осы браузерде ғана сақталады */
-const DKEY='tb_demo_v2';
+const DKEY='tb_demo_v3';
 const addD=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
 function seed(){
  const cfg={prepay:30,slots:[{id:'day',n:'Күндіз',t:'12:00–17:00'},{id:'night',n:'Кеш',t:'18:00–01:00'}],
-  rests:[{id:'r1',name:'Life Garden',cuisine:'Қазақ, еуропа асханасы',hours:'10:00–01:00',kaspi:'',
+  rests:[{id:'r1',name:'Сіздің мейрамханаңыз',cuisine:'Қазақ, еуропа асханасы',hours:'10:00–01:00',kaspi:'',
    halls:[{id:'h1',n:'Үлкен зал',min:100,cap:250},{id:'h2',n:'Кіші зал',min:20,cap:80},{id:'h3',n:'VIP зал (караоке)',min:5,cap:30}],
    menus:[{t:'Той, ұзату',p:25000},{t:'Мерейтой, туған күн',p:22000},{t:'Көңіл шай',p:20000},{t:'Садақа, ас',p:20000},{t:'Корпоратив',p:22000}],
    extras:[{n:'Дыбыс аппаратурасы',p:0},{n:'Светомузыка',p:50000},{n:'Безендіру (декор)',p:80000}]}]};
  const B=(id,dd,slot,h,hn,type,g,pp,ex,av,name,phone,status)=>{const extra=ex.reduce((s,n)=>s+((cfg.rests[0].extras.find(x=>x.n===n)||{}).p||0),0);
-  return {id,date:addD(dd),slot,r:'r1',h,rn:'Life Garden',hn,type,g,menu:'',pp,extras:['Дыбыс аппаратурасы',...ex],total:g*pp+extra,av,name,phone,c:'',status}};
+  return {id,date:addD(dd),slot,r:'r1',h,rn:'Сіздің мейрамханаңыз',hn,type,g,menu:'',pp,extras:['Дыбыс аппаратурасы',...ex],total:g*pp+extra,av,name,phone,c:'',status}};
  const bookings=[
   B(1,2,'night','h1','Үлкен зал','Той, ұзату',220,25000,['Светомузыка','Безендіру (декор)'],1700000,'Асқар Нұрланов','+77011112233','paid'),
   B(2,5,'day','h2','Кіші зал','Көңіл шай',60,20000,[],0,'Гүлнар Сейітова','+77052223344','reserved'),
