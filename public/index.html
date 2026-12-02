@@ -51,7 +51,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--free);outl
 .st{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft)}
 .st.paid{background:rgba(8,133,125,.15);background:color-mix(in srgb,var(--free) 18%,transparent);color:var(--free)}.st.done{color:var(--mut)}
 .num{white-space:nowrap;font-variant-numeric:tabular-nums}
-.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
 .sheet.on{display:flex}
 .panel{background:var(--bg);width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px 24px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -65,7 +65,7 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0
 .r.m3{grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr) 40px}.r.m2{grid-template-columns:minmax(0,2fr) minmax(0,1fr) 40px}
 .x{border:0;background:var(--soft);color:var(--ink);border-radius:8px;min-height:44px;cursor:pointer}
 .empty{padding:30px 16px;text-align:center;color:var(--mut);background:var(--card);border:1px dashed var(--line);border-radius:16px}
-.login{position:fixed;inset:0;background:var(--br);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.login{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;background:var(--br);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
 .login.on{display:flex}
 .login form{background:var(--bg);border-radius:20px;padding:24px;width:min(380px,100%);display:grid;gap:12px}
 .login h2{font-size:26px}
@@ -127,11 +127,11 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0
  <p class="err" id="f-err"></p>
  <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" id="f-x">Жабу</button><button class="btn" id="f-ok">Брондау</button></div>
 </div></div>
+<script>window.onerror=function(m){var h=document.getElementById('hsub');if(h){h.textContent='Қате: '+m;h.style.color='#fff'}};</script>
 <script>
-window.onerror=function(m){var h=document.getElementById('hsub');if(h)h.textContent='Қате: '+m;};
 if(!window.structuredClone)window.structuredClone=function(o){return JSON.parse(JSON.stringify(o))};
 {
-const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s),esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Math.round(+n||0).toLocaleString('ru-RU')+' ₸';
 const MON=['қаңтар','ақпан','наурыз','сәуір','мамыр','маусым','шілде','тамыз','қыркүйек','қазан','қараша','желтоқсан'],WD=['дс','сс','ср','бс','жм','сб','жс'];
 const STL={reserved:'Алдын ала',paid:'Аванс төленді',done:'Өтті'};
@@ -141,9 +141,9 @@ const nice=s=>{if(!s)return '';const [y,m,d]=s.split('-');return (+d)+' '+MON[m-
 let pass='';try{pass=localStorage.getItem('tb_pass')||''}catch{}
 let role=null,cfg=null,bookings=[],clients=[],slot=null,calM=new Date(),cur=null,draft=null,loaded=false;
 $('#date').value=today;
-const st=k=>(cfg?.slots||[]).find(s=>s.id===k);
+const st=k=>((cfg&&cfg.slots)||[]).find(s=>s.id===k);
 const findB=(d,s,r,h)=>bookings.find(b=>b.date===d&&b.slot===s&&b.r===r&&b.h===h);
-const allHalls=()=>(cfg?.rests||[]).reduce((n,r)=>n+r.halls.length,0);
+const allHalls=()=>((cfg&&cfg.rests)||[]).reduce((n,r)=>n+r.halls.length,0);
 
 /* API */
 async function api(path,opt={}){
@@ -184,7 +184,7 @@ function renderFind(){
   else if(g&&g<h.min){c='no';t='Кемі '+h.min+' адам'}
   else{c='free';t='Бос';free++}
   return `<div class="hall ${c}"><div class="top"><b>${esc(h.n)}</b><span class="chip">${t}</span></div><span class="meta">${esc(h.min)}–${esc(h.cap)} адам</span>${extra?`<span class="meta">${extra}</span>`:''}${c==='free'?`<button class="btn sm" data-ri="${ri}" data-hi="${hi}">Брондау</button>`:''}</div>`}).join('')+'</div></div>').join('');
- $('#sum').innerHTML=`${esc(nice(d))}, ${esc(st(slot)?.n||'')} (${esc(st(slot)?.t||'')}): <b>${free}</b> зал бос, барлығы ${allHalls()}`;
+ $('#sum').innerHTML=`${esc(nice(d))}, ${esc((st(slot)||{}).n||'')} (${esc((st(slot)||{}).t||'')}): <b>${free}</b> зал бос, барлығы ${allHalls()}`;
 }
 $('#board').onclick=e=>{const b=e.target.closest('button[data-ri]');if(b)openSheet(+b.dataset.ri,+b.dataset.hi);};
 
@@ -196,7 +196,7 @@ function openSheet(ri,hi){const r=cfg.rests[ri],h=r.halls[hi];cur={r,h,date:$('#
  $('#phones').innerHTML=clients.map(c=>`<option value="${esc(c.phone)}">${esc(c.name)}</option>`).join('');
  $('#f-pp').dataset.touched='';fillMenus();$('#f-ex').innerHTML=(r.extras||[]).map((x,i)=>`<label class="opt"><input type="checkbox" data-x="${i}" ${+x.p===0?'checked disabled':''}><span>${esc(x.n)}</span><span class="num">${+x.p===0?'кіреді':money(x.p)}</span></label>`).join('')||'<p class="note">Қосымша қызмет енгізілмеген</p>';
  $('#sheet').classList.add('on');calc();$('#f-g').focus();}
-const defP=(r,t)=>+((r.menus||[]).find(m=>m.t===t)?.p)||0;
+const defP=(r,t)=>+(((r.menus||[]).find(m=>m.t===t)||{}).p)||0;
 function fillMenus(){const d=defP(cur.r,$('#f-type').value);if(!$('#f-pp').dataset.touched)$('#f-pp').value=d||'';
  $('#f-pph').textContent=d?'Ұсынылатын баға: '+money(d)+' — кез келген соманы жаза аласыз':'Бағаны клиентпен келісіп жазыңыз';}
 function calc(){if(!cur)return 0;const g=+$('#f-g').value||0,pp=+$('#f-pp').value||0;
@@ -240,18 +240,18 @@ $('#calR').onchange=renderCal;$('#pm').onclick=()=>{calM=new Date(calM.getFullYe
 $('#cal').onclick=e=>{const b=e.target.closest('[data-d]');if(b){$('#date').value=b.dataset.d;show('find')}};
 
 /* bookings list */
-const restOf=b=>(cfg?.rests||[]).find(r=>r.id===b.r);
-const kaspiOf=b=>{const k=String(restOf(b)?.kaspi||'').trim();return /^https:\/\//.test(k)?k:''};
-const msg=b=>`Сәлеметсіз бе, ${b.name}!\n${b.rn}, ${b.hn}\nКүні: ${nice(b.date)}, ${st(b.slot)?.t||''}\n${b.type}, ${b.g} адам\n1 адамға: ${money(b.pp)}${b.extras?.length?'\nҚосымша: '+b.extras.join(', '):''}\nБарлығы: ${money(b.total)}\nАванс: ${money(b.av)}, қалғаны: ${money(b.total-b.av)}${kaspiOf(b)&&b.status==='reserved'?`\n\nБроньды растау үшін ${money(b.av)} авансты Kaspi арқылы төлеңіз:\n${kaspiOf(b)}`:''}`;
+const restOf=b=>((cfg&&cfg.rests)||[]).find(r=>r.id===b.r);
+const kaspiOf=b=>{const k=String((restOf(b)||{}).kaspi||'').trim();return /^https:\/\//.test(k)?k:''};
+const msg=b=>`Сәлеметсіз бе, ${b.name}!\n${b.rn}, ${b.hn}\nКүні: ${nice(b.date)}, ${(st(b.slot)||{}).t||''}\n${b.type}, ${b.g} адам\n1 адамға: ${money(b.pp)}${(b.extras&&b.extras.length)?'\nҚосымша: '+b.extras.join(', '):''}\nБарлығы: ${money(b.total)}\nАванс: ${money(b.av)}, қалғаны: ${money(b.total-b.av)}${kaspiOf(b)&&b.status==='reserved'?`\n\nБроньды растау үшін ${money(b.av)} авансты Kaspi арқылы төлеңіз:\n${kaspiOf(b)}`:''}`;
 const wa=b=>'https://wa.me/'+String(b.phone).replace(/\D/g,'')+'?text='+encodeURIComponent(msg(b));
 function renderList(){if(!cfg)return;const sel=$('#lR');fillSel(sel,'Барлығы');
  const w=$('#lW').value,q=$('#lQ').value.trim().toLowerCase();
  const L=bookings.filter(b=>(!sel.value||b.r===sel.value)&&(w==='all'||(w==='up'?b.date>=today:b.date<today))&&(!q||(b.name+' '+b.phone).toLowerCase().includes(q))).sort((a,b)=>w==='past'?(b.date+b.slot).localeCompare(a.date+a.slot):(a.date+a.slot).localeCompare(b.date+b.slot));
  const sum=L.reduce((n,b)=>n+b.total,0),av=L.reduce((n,b)=>n+b.av,0);
  $('#lsum').innerHTML=`<b>${L.length}</b> бронь · сомасы ${money(sum)} · аванс ${money(av)}`;
- $('#blist').innerHTML=L.map(b=>`<div class="bk"><div class="top"><b>${esc(nice(b.date))}, ${esc(st(b.slot)?.n||b.slot)} ${esc(st(b.slot)?.t||'')}</b><span><span class="st ${esc(b.status)}">${esc(STL[b.status]||b.status)}</span> <b class="num">${money(b.total)}</b></span></div>
+ $('#blist').innerHTML=L.map(b=>`<div class="bk"><div class="top"><b>${esc(nice(b.date))}, ${esc((st(b.slot)||{}).n||b.slot)} ${esc((st(b.slot)||{}).t||'')}</b><span><span class="st ${esc(b.status)}">${esc(STL[b.status]||b.status)}</span> <b class="num">${money(b.total)}</b></span></div>
  <div>${esc(b.rn)} — ${esc(b.hn)} · ${esc(b.type)} · ${esc(b.g)} адам</div>
- <div class="note">1 адамға: ${money(b.pp)}${b.extras?.length?' · '+esc(b.extras.join(', ')):''}${b.c?' · '+esc(b.c):''}</div>
+ <div class="note">1 адамға: ${money(b.pp)}${(b.extras&&b.extras.length)?' · '+esc(b.extras.join(', ')):''}${b.c?' · '+esc(b.c):''}</div>
  <div class="note">${esc(b.name)} · ${esc(b.phone)} · аванс ${money(b.av)}, қалғаны ${money(b.total-b.av)}</div>
  <div class="acts"><select data-st="${esc(b._id)}" aria-label="Статус">${Object.entries(STL).map(([k,v])=>`<option value="${k}" ${k===b.status?'selected':''}>${v}</option>`).join('')}</select>
  <a class="btn sm wa" href="${esc(wa(b))}" target="_blank" rel="noopener">WhatsApp</a>
