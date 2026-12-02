@@ -5,7 +5,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbf7f2,#16100f);--ink:light-dark(#24171b,#f4ece7);--mut:light-dark(#76646a,#b4a4a0);--card:light-dark(#fff,#221917);--line:light-dark(#ecdfd5,#3b2c29);--br:light-dark(#8c1c3a,#a52a4e);--free:light-dark(#08857d,#43cbbf);--busy:light-dark(#b42318,#ff8072);--soft:light-dark(#f5ece4,#2b201d)}
+:root{color-scheme:light dark;--bg:#fbf7f2;--ink:#24171b;--mut:#76646a;--card:#fff;--line:#ecdfd5;--br:#8c1c3a;--free:#08857d;--busy:#b42318;--soft:#f5ece4}
+@media(prefers-color-scheme:dark){:root{--bg:#16100f;--ink:#f4ece7;--mut:#b4a4a0;--card:#221917;--line:#3b2c29;--br:#a52a4e;--free:#43cbbf;--busy:#ff8072;--soft:#2b201d}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Montserrat,Inter,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
@@ -31,8 +32,8 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--free);outl
 .hall{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:4px;background:var(--bg)}
 .hall .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .chip{font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap}
-.free .chip{background:color-mix(in srgb,var(--free) 16%,transparent);color:var(--free)}
-.busy .chip{background:color-mix(in srgb,var(--busy) 14%,transparent);color:var(--busy)}
+.free .chip{background:rgba(8,133,125,.15);background:color-mix(in srgb,var(--free) 16%,transparent);color:var(--free)}
+.busy .chip{background:rgba(180,35,24,.13);background:color-mix(in srgb,var(--busy) 14%,transparent);color:var(--busy)}
 .no .chip{background:var(--soft);color:var(--mut)}
 .hall .meta{font-size:13px;color:var(--mut)}
 .btn{border:0;border-radius:10px;padding:10px 14px;font:600 15px Inter;min-height:44px;cursor:pointer;background:var(--br);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
@@ -48,7 +49,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--free);outl
 .bk .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.bk .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
 .bk .acts select{width:auto;min-height:36px;padding:6px 8px;font-size:14px}
 .st{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft)}
-.st.paid{background:color-mix(in srgb,var(--free) 18%,transparent);color:var(--free)}.st.done{color:var(--mut)}
+.st.paid{background:rgba(8,133,125,.15);background:color-mix(in srgb,var(--free) 18%,transparent);color:var(--free)}.st.done{color:var(--mut)}
 .num{white-space:nowrap;font-variant-numeric:tabular-nums}
 .sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
 .sheet.on{display:flex}
@@ -127,6 +128,8 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0
  <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" id="f-x">Жабу</button><button class="btn" id="f-ok">Брондау</button></div>
 </div></div>
 <script>
+window.onerror=function(m){var h=document.getElementById('hsub');if(h)h.textContent='Қате: '+m;};
+if(!window.structuredClone)window.structuredClone=function(o){return JSON.parse(JSON.stringify(o))};
 {
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Math.round(+n||0).toLocaleString('ru-RU')+' ₸';
