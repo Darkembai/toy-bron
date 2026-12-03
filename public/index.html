@@ -311,7 +311,7 @@ $('#setw').onclick=async e=>{const a=e.target.dataset.add,r=e.target.dataset.rm;
 
 /* start */
 if(pass)load();else showLogin('');
-setInterval(()=>{if(pass&&!document.hidden&&!$('#sheet').classList.contains('on')&&$('#v-set').hidden)load()},20000);
+setInterval(()=>{if(pass&&!document.hidden&&!$('#sheet').classList.contains('on')&&$('#v-set').hidden)load()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pass)load()});
 render();
 }
