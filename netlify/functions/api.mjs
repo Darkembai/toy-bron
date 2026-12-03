@@ -16,12 +16,36 @@ function normPhone(v) {
   return d ? "+" + d : "";
 }
 
-async function getConfig() {
-  const rows = await db.sql`SELECT value FROM settings WHERE key = 'config'`;
-  return rows[0]?.value || null;
+// Бірінші клиент (toy-bron) 'config' кілтін қолданады; жаңа клиенттер өз кілтін алады
+const FIRST_SITE = "ee2816aa-5792-4a29-aeb2-25c1bfee5994";
+let KEY = "config";
+
+// Жаңа клиенттің бастапқы баптауы (әкімші «Баптау» бетінен өзгертеді)
+function template() {
+  return {
+    prepay: 30,
+    slots: [{ id: "day", n: "Күндіз", t: "12:00–17:00" }, { id: "night", n: "Кеш", t: "18:00–01:00" }],
+    rests: [{
+      id: "r1", name: Netlify.env.get("RESTAURANT_NAME") || "Мейрамхана", cuisine: "", hours: "", kaspi: "",
+      halls: [{ id: "h1", n: "Үлкен зал", min: 1, cap: 300 }],
+      menus: [
+        { t: "Той, ұзату", p: 25000 }, { t: "Мерейтой, туған күн", p: 22000 },
+        { t: "Көңіл шай", p: 20000 }, { t: "Садақа, ас", p: 20000 }, { t: "Корпоратив", p: 22000 },
+      ],
+      extras: [{ n: "Дыбыс аппаратурасы", p: 0 }, { n: "Светомузыка", p: 0 }],
+    }],
+  };
 }
 
-export default async (req) => {
+async function getConfig() {
+  const rows = await db.sql`SELECT value FROM settings WHERE key = ${KEY}`;
+  return rows[0]?.value || (KEY === "config" ? null : template());
+}
+
+export default async (req, context) => {
+  const siteId = context?.site?.id;
+  KEY = !siteId || siteId === FIRST_SITE ? "config" : "config:" + siteId;
+
   const P = Netlify.env.get("APP_PASSWORD");
   const A = Netlify.env.get("ADMIN_PASSWORD");
   if (!P || !A) return J({ error: "not_configured" }, 500);
@@ -113,7 +137,7 @@ export default async (req) => {
       if (role !== "admin") return J({ error: "admin_only" }, 403);
       const cfg = await req.json();
       if (!cfg || !Array.isArray(cfg.rests) || !Array.isArray(cfg.slots)) return J({ error: "bad" }, 400);
-      await db.sql`INSERT INTO settings (key, value) VALUES ('config', ${JSON.stringify(cfg)}::jsonb)
+      await db.sql`INSERT INTO settings (key, value) VALUES (${KEY}, ${JSON.stringify(cfg)}::jsonb)
                    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
       return J({ ok: true });
     }
