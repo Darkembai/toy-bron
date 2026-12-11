@@ -56,8 +56,10 @@ export default async (req, context) => {
 
   // Құпиясөздер бос орын, тырнақша, бас әріпке сезімтал емес (телефон бас әріп қойып жібереді)
   const clean = (v) => String(v ?? "").trim().replace(/^[`'"«]+|[`'"»]+$/g, "").trim().toLowerCase();
-  const P = clean(Netlify.env.get("APP_PASSWORD"));
-  const A = clean(Netlify.env.get("ADMIN_PASSWORD"));
+  // «ADMIN_PASSWORD=...» деп мәнімен бірге жазылып кетсе де дұрыс оқылады
+  const envPass = (k) => clean(String(Netlify.env.get(k) ?? "").replace(/^\s*[A-Za-z_]+\s*=\s*/, ""));
+  const P = envPass("APP_PASSWORD");
+  const A = envPass("ADMIN_PASSWORD");
   if (!P || !A) return J({ error: "not_configured" }, 500);
 
   const pass = clean(decodeURIComponent(req.headers.get("x-pass") || ""));
