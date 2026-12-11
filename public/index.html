@@ -74,7 +74,7 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0
 </style></head><body>
 <div class="login" id="login"><form id="lf">
  <h2>Той брондау</h2><p class="note">Кіру үшін құпиясөзді енгізіңіз</p>
- <input type="password" id="lp" autocomplete="current-password" placeholder="Құпиясөз" required>
+ <input type="password" id="lp" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Құпиясөз" required>
  <p class="err" id="lerr"></p>
  <button class="btn" type="submit">Кіру</button>
 </form></div>
@@ -147,7 +147,7 @@ const allHalls=()=>((cfg&&cfg.rests)||[]).reduce((n,r)=>n+r.halls.length,0);
 
 /* API */
 async function api(path,opt={}){
- const r=await fetch('/api/'+path,{...opt,headers:{'content-type':'application/json','x-pass':pass}});
+ const r=await fetch('/api/'+path,{...opt,headers:{'content-type':'application/json','x-pass':encodeURIComponent(pass)}});
  if(r.status===401){showLogin(pass?'Құпиясөз қате':'');throw Object.assign(new Error('auth'),{code:'auth'})}
  let d={};try{d=await r.json()}catch{}
  if(!r.ok)throw Object.assign(new Error(d.error||'err'),{code:d.error||'err',status:r.status});

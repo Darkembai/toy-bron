@@ -54,16 +54,18 @@ export default async (req, context) => {
   KEY = !siteId || siteId === FIRST_SITE ? "config" : "config:" + siteId;
   UKEY = KEY === "config" ? "users" : "users:" + siteId;
 
-  const P = Netlify.env.get("APP_PASSWORD");
-  const A = Netlify.env.get("ADMIN_PASSWORD");
+  // Құпиясөздер бос орын, тырнақша, бас әріпке сезімтал емес (телефон бас әріп қойып жібереді)
+  const clean = (v) => String(v ?? "").trim().replace(/^[`'"«]+|[`'"»]+$/g, "").trim().toLowerCase();
+  const P = clean(Netlify.env.get("APP_PASSWORD"));
+  const A = clean(Netlify.env.get("ADMIN_PASSWORD"));
   if (!P || !A) return J({ error: "not_configured" }, 500);
 
-  const pass = req.headers.get("x-pass") || "";
+  const pass = clean(decodeURIComponent(req.headers.get("x-pass") || ""));
   let role = null, me = "";
   if (pass && pass === A) { role = "admin"; me = "Бас әкімші"; }
   else if (pass && pass === P) { role = "op"; me = "Оператор"; }
   else if (pass) {
-    const u = (await getUsers()).find((x) => x.pass === pass);
+    const u = (await getUsers()).find((x) => clean(x.pass) === pass);
     if (u) { role = "op"; me = u.name; }
   }
   if (!role) return J({ error: "auth" }, 401);
@@ -152,7 +154,7 @@ export default async (req, context) => {
       if (role !== "admin") return J({ error: "admin_only" }, 403);
       const list = await req.json();
       if (!Array.isArray(list) || list.length > 30) return J({ error: "bad" }, 400);
-      const users = list.map((u) => ({ name: str(u?.name, 60), pass: str(u?.pass, 60) }));
+      const users = list.map((u) => ({ name: str(u?.name, 60), pass: clean(str(u?.pass, 60)) }));
       const seen = new Set();
       for (const u of users) {
         if (!u.name) return J({ error: "name" }, 400);
