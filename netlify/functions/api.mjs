@@ -19,6 +19,13 @@ function normPhone(v) {
 // Бірінші клиент (toy-bron) 'config' кілтін қолданады; жаңа клиенттер өз кілтін алады
 const FIRST_SITE = "ee2816aa-5792-4a29-aeb2-25c1bfee5994";
 let KEY = "config";
+let UKEY = "users";
+
+// Әкімшілер тізімі: [{ name, pass }] — бас әкімші «Баптау» бетінен басқарады
+async function getUsers() {
+  const rows = await db.sql`SELECT value FROM settings WHERE key = ${UKEY}`;
+  return Array.isArray(rows[0]?.value) ? rows[0].value : [];
+}
 
 // Жаңа клиенттің бастапқы баптауы (әкімші «Баптау» бетінен өзгертеді)
 function template() {
@@ -45,13 +52,20 @@ async function getConfig() {
 export default async (req, context) => {
   const siteId = context?.site?.id;
   KEY = !siteId || siteId === FIRST_SITE ? "config" : "config:" + siteId;
+  UKEY = KEY === "config" ? "users" : "users:" + siteId;
 
   const P = Netlify.env.get("APP_PASSWORD");
   const A = Netlify.env.get("ADMIN_PASSWORD");
   if (!P || !A) return J({ error: "not_configured" }, 500);
 
   const pass = req.headers.get("x-pass") || "";
-  const role = pass === A ? "admin" : pass === P ? "op" : null;
+  let role = null, me = "";
+  if (pass && pass === A) { role = "admin"; me = "Бас әкімші"; }
+  else if (pass && pass === P) { role = "op"; me = "Оператор"; }
+  else if (pass) {
+    const u = (await getUsers()).find((x) => x.pass === pass);
+    if (u) { role = "op"; me = u.name; }
+  }
   if (!role) return J({ error: "auth" }, 401);
 
   const parts = new URL(req.url).pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
@@ -62,7 +76,7 @@ export default async (req, context) => {
     if (parts[0] === "data" && m === "GET") {
       const [config, bookings, clients] = await Promise.all([
         getConfig(),
-        db.sql`SELECT id, date, slot, r, h, rn, hn, type, g, menu, pp, extras, total, av, name, phone, c, status, created_at
+        db.sql`SELECT id, date, slot, r, h, rn, hn, type, g, menu, pp, extras, total, av, name, phone, c, status, by_name, created_at
                FROM bookings ORDER BY date, slot`,
         db.sql`SELECT c.phone, c.name, c.note, COUNT(b.id)::int AS n,
                       COALESCE(SUM(b.total), 0)::float8 AS sum, MAX(b.date) AS last
@@ -70,7 +84,8 @@ export default async (req, context) => {
                GROUP BY c.phone, c.name, c.note
                ORDER BY MAX(b.date) DESC NULLS LAST, c.name`,
       ]);
-      return J({ role, config, bookings, clients });
+      const users = role === "admin" ? await getUsers() : undefined;
+      return J({ role, me, config, bookings, clients, users });
     }
 
     // Жаңа бронь (баға серверде қайта есептеледі)
@@ -98,10 +113,10 @@ export default async (req, context) => {
       await db.sql`INSERT INTO clients (phone, name) VALUES (${phone}, ${name})
                    ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name`;
       const rows = await db.sql`
-        INSERT INTO bookings (date, slot, r, h, rn, hn, type, g, menu, pp, extras, total, av, name, phone, c, status)
+        INSERT INTO bookings (date, slot, r, h, rn, hn, type, g, menu, pp, extras, total, av, name, phone, c, status, by_name)
         VALUES (${b.date}, ${slot.id}, ${rest.id}, ${hall.id}, ${rest.name}, ${hall.n}, ${b.type}, ${g}, ${''}, ${pp},
                 ${JSON.stringify(ex.map((x) => x.n))}::jsonb, ${total}, ${Math.min(int(b.av), total)}, ${name}, ${phone},
-                ${str(b.c, 300)}, ${status})
+                ${str(b.c, 300)}, ${status}, ${me})
         ON CONFLICT (date, slot, r, h) DO NOTHING
         RETURNING id`;
       if (!rows.length) return J({ error: "taken" }, 409);
@@ -129,6 +144,24 @@ export default async (req, context) => {
     if (parts[0] === "clients" && m === "PATCH") {
       const b = await req.json();
       await db.sql`UPDATE clients SET note = ${str(b.note, 500)} WHERE phone = ${str(b.phone, 30)}`;
+      return J({ ok: true });
+    }
+
+    // Әкімшілер мен олардың құпиясөздері (тек бас әкімші)
+    if (parts[0] === "users" && m === "PUT") {
+      if (role !== "admin") return J({ error: "admin_only" }, 403);
+      const list = await req.json();
+      if (!Array.isArray(list) || list.length > 30) return J({ error: "bad" }, 400);
+      const users = list.map((u) => ({ name: str(u?.name, 60), pass: str(u?.pass, 60) }));
+      const seen = new Set();
+      for (const u of users) {
+        if (!u.name) return J({ error: "name" }, 400);
+        if (u.pass.length < 6 || /\s/.test(u.pass)) return J({ error: "short" }, 400);
+        if (u.pass === A || u.pass === P || seen.has(u.pass)) return J({ error: "dup" }, 400);
+        seen.add(u.pass);
+      }
+      await db.sql`INSERT INTO settings (key, value) VALUES (${UKEY}, ${JSON.stringify(users)}::jsonb)
+                   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
       return J({ ok: true });
     }
 
