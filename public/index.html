@@ -371,7 +371,7 @@ function renderSet(){const w=$('#setw');if(!draft)draft=cfg?dedupe(structuredClo
  w.innerHTML=(role!=='admin'?'<p class="err">Баптауды тек әкімші құпиясөзімен кірген адам сақтай алады.</p>':usersBlock())+
  `<fieldset><legend>Жалпы</legend><div class="rows">${draft.slots.map((s,i)=>`<div class="r m3">${inp(`slots.${i}.n`,s.n,'Атауы')}${inp(`slots.${i}.t`,s.t,'Уақыты')}<span></span><span></span></div>`).join('')}<div class="grid2"><label>Аванс, % (бронь ақысы 0 болса)${inp('prepay',draft.prepay,'30',1)}</label><label>Бронь ақысы, ₸ (мысалы 100000; 0 = аванс %)${inp('deposit',draft.deposit||0,'100000',1)}</label></div></div></fieldset>`+
  draft.rests.map((r,i)=>`<fieldset><legend>${esc(r.name||'Жаңа ресторан')}</legend><div class="rows">
- <div class="grid2">${inp(`rests.${i}.name`,r.name,'Ресторан атауы')}${inp(`rests.${i}.cuisine`,r.cuisine,'Асханасы')}</div>${inp(`rests.${i}.hours`,r.hours,'Жұмыс уақыты')}
+ <div class="grid2">${draft.locked?`<input value="${esc(r.name)}" readonly aria-label="Ресторан атауы" title="Атауын өзгерту үшін жүйе иесіне хабарласыңыз">`:inp(`rests.${i}.name`,r.name,'Ресторан атауы')}${inp(`rests.${i}.cuisine`,r.cuisine,'Асханасы')}</div>${inp(`rests.${i}.hours`,r.hours,'Жұмыс уақыты')}
  <label>Kaspi төлем сілтемесі (Kaspi Pay → Удалённая оплата → Ссылка для оплаты)${inp(`rests.${i}.kaspi`,r.kaspi||'','https://pay.kaspi.kz/...')}</label>
  <b style="margin-top:6px">Залдар: атауы · кемі · сыйымдылық</b>
  ${r.halls.map((h,j)=>`<div class="r m3">${inp(`rests.${i}.halls.${j}.n`,h.n,'Зал')}${inp(`rests.${i}.halls.${j}.min`,h.min,'Кемі',1)}${inp(`rests.${i}.halls.${j}.cap`,h.cap,'Макс',1)}<button class="x" data-rm="rests.${i}.halls.${j}" aria-label="Жою">×</button></div>`).join('')}
@@ -385,8 +385,8 @@ function renderSet(){const w=$('#setw');if(!draft)draft=cfg?dedupe(structuredClo
  <b style="margin-top:6px">Қосымша: атауы · баға (0 = бағаға кіреді)</b>
  ${(r.extras||[]).map((x,j)=>`<div class="r m2">${inp(`rests.${i}.extras.${j}.n`,x.n,'Светомузыка')}${inp(`rests.${i}.extras.${j}.p`,x.p,'0',1)}<button class="x" data-rm="rests.${i}.extras.${j}" aria-label="Жою">×</button></div>`).join('')}
  <button class="btn sm ghost" data-add="rests.${i}.extras">+ қызмет</button>
- <button class="btn sm red" data-rm="rests.${i}" style="justify-self:start;margin-top:6px">Ресторанды жою</button></div></fieldset>`).join('')+
- `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn ghost" data-add="rests">+ ресторан</button><button class="btn" id="s-ok">Сақтау</button><span class="err" id="s-msg"></span></div>`;}
+ ${draft.locked?'':`<button class="btn sm red" data-rm="rests.${i}" style="justify-self:start;margin-top:6px">Ресторанды жою</button>`}</div></fieldset>`).join('')+
+ `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${draft.locked?'<span class="note">Мейрамхана қосу не атауын өзгерту үшін жүйе иесіне хабарласыңыз.</span>':'<button class="btn ghost" data-add="rests">+ ресторан</button>'}<button class="btn" id="s-ok">Сақтау</button><span class="err" id="s-msg"></span></div>`;}
 const walk=p=>{const k=p.split('.');let o=draft;for(let i=0;i<k.length-1;i++)o=o[k[i]];return [o,k[k.length-1]]};
 $('#setw').oninput=e=>{const p=e.target.dataset.p;if(!p)return;const [o,k]=walk(p);o[k]=e.target.dataset.num?(+e.target.value||0):e.target.value;};
 $('#setw').onclick=async e=>{const a=e.target.dataset.add,r=e.target.dataset.rm;
@@ -397,14 +397,15 @@ $('#setw').onclick=async e=>{const a=e.target.dataset.add,r=e.target.dataset.rm;
  if(e.target.id==='s-ok'){const m=$('#s-msg');m.textContent='Сақталуда…';
   try{await api('config',{method:'PUT',body:JSON.stringify(draft)});m.textContent='Сақталды ✓';await load()}catch(x){m.textContent=x.code==='admin_only'?'Тек әкімші сақтай алады':'Сақталмады'}}};
 
-function usersBlock(){if(!udraft)udraft=users.map(u=>({name:u.name,pass:u.pass}));
- return `<fieldset><legend>Әкімшілер</legend><div class="rows"><p class="note" style="margin:0">Әр әкімшіге жеке құпиясөз беріңіз. Әр броньның астында оны кім енгізгені жазылады. Біреу жұмыстан кетсе, оның жолын өшіріп, «Әкімшілерді сақтау» батырмасын басыңыз, сонда оның құпиясөзі бірден жарамсыз болады.</p>
- ${udraft.map((u,i)=>`<div class="r m2"><input data-u="${i}.name" value="${esc(u.name)}" placeholder="Аты (мысалы: Айгүл)" aria-label="Аты"><input data-u="${i}.pass" value="${esc(u.pass)}" placeholder="Құпиясөз" aria-label="Құпиясөз" autocomplete="off"><button class="x" data-urm="${i}" aria-label="Жою">×</button></div>`).join('')||'<p class="note" style="margin:0">Әзірге жоқ.</p>'}
+function usersBlock(){if(!udraft)udraft=users.map(u=>({name:u.name,pass:u.pass,rests:u.rests||[]}));const RS=(cfg&&cfg.rests)||[];
+ return `<fieldset><legend>Әкімшілер</legend><div class="rows"><p class="note" style="margin:0">Әр әкімшіге жеке құпиясөз беріңіз және қай мейрамхананы көретінін таңдаңыз: «Тек Dias Hall» таңдалса, ол тек сол мейрамхананы көреді. Әр броньның астында оны кім енгізгені жазылады. Біреу жұмыстан кетсе, оның жолын өшіріп, «Әкімшілерді сақтау» батырмасын басыңыз, сонда оның құпиясөзі бірден жарамсыз болады.</p>
+ ${udraft.map((u,i)=>`<div class="r m3"><input data-u="${i}.name" value="${esc(u.name)}" placeholder="Аты (мысалы: Айгүл)" aria-label="Аты"><input data-u="${i}.pass" value="${esc(u.pass)}" placeholder="Құпиясөз" aria-label="Құпиясөз" autocomplete="off">${RS.length>1?`<select data-ur="${i}" aria-label="Қай мейрамхана"><option value="">Барлық мейрамхана</option>${RS.map(r=>`<option value="${esc(r.id)}" ${(u.rests||[])[0]===r.id?'selected':''}>Тек ${esc(r.name)}</option>`).join('')}</select>`:'<span></span>'}<button class="x" data-urm="${i}" aria-label="Жою">×</button></div>`).join('')||'<p class="note" style="margin:0">Әзірге жоқ.</p>'}
  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn sm ghost" data-uadd="1">+ әкімші</button><button class="btn sm" id="u-ok">Әкімшілерді сақтау</button><span class="err" id="u-msg"></span></div></div></fieldset>`}
 const genPass=()=>{const w=['ai','kun','tau','zhol','kok','su','zhel','orman','dala','tas'];const r=n=>Math.floor(Math.random()*n);return w[r(w.length)]+'-'+(1000+r(9000))+'-'+w[r(w.length)]};
+$('#setw').addEventListener('change',e=>{const r=e.target.dataset.ur;if(r==null)return;udraft[+r].rests=e.target.value?[e.target.value]:[]});
 $('#setw').addEventListener('input',e=>{const u=e.target.dataset.u;if(!u)return;const [i,k]=u.split('.');udraft[+i][k]=e.target.value});
 $('#setw').addEventListener('click',async e=>{const t=e.target;
- if(t.dataset.uadd){udraft.push({name:'',pass:genPass()});renderSet();return}
+ if(t.dataset.uadd){udraft.push({name:'',pass:genPass(),rests:[]});renderSet();return}
  if(t.dataset.urm!=null){udraft.splice(+t.dataset.urm,1);renderSet();return}
  if(t.id==='u-ok'){const m=$('#u-msg');m.textContent='Сақталуда…';
   try{await api('users',{method:'PUT',body:JSON.stringify(udraft)});m.textContent='Сақталды ✓';await load();udraft=null}

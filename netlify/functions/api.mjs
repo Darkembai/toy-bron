@@ -94,9 +94,28 @@ function template() {
   };
 }
 
+// Мейрамханалар тізімін (саны мен атауларын) тек жүйе иесі басқарады — төлем осы санға байланысты.
+// Клиенттің бас әкімшісі залдарды, мәзірді, бағаны өзгерте алады, бірақ мейрамхана қоса алмайды, атауын өзгерте алмайды.
+function lockedRests() {
+  if (KEY === "config") return null; // toy-bron (өз сайтым) — шектеусіз
+  const seed = seedFor(KEY.slice(7)) || template();
+  return seed.rests;
+}
+function enforceRests(cfg) {
+  const lock = lockedRests();
+  if (!cfg || !lock) return cfg;
+  const byId = new Map((cfg.rests || []).map((r) => [r.id, r]));
+  cfg.rests = lock.map((L) => {
+    const r = byId.get(L.id);
+    return r ? { ...r, name: L.name } : JSON.parse(JSON.stringify(L));
+  });
+  cfg.locked = true;
+  return cfg;
+}
+
 async function getConfig() {
   const rows = await db.sql`SELECT value FROM settings WHERE key = ${KEY}`;
-  return rows[0]?.value || (KEY === "config" ? null : seedFor(KEY.slice(7)) || template());
+  return enforceRests(rows[0]?.value || (KEY === "config" ? null : seedFor(KEY.slice(7)) || template()));
 }
 
 export default async (req, context) => {
@@ -118,12 +137,12 @@ export default async (req, context) => {
   const [{ n: fails }] = await db.sql`SELECT COUNT(*)::int AS n FROM auth_fails WHERE ip = ${ip} AND at > now() - interval '15 minutes'`;
   if (fails >= 10) return J({ error: "locked" }, 429);
 
-  let role = null, me = "";
+  let role = null, me = "", allowed = null; // allowed: әкімшіге рұқсат етілген мейрамханалар (null = барлығы)
   if (pass && pass === A) { role = "admin"; me = "Бас әкімші"; }
   else if (pass && pass === P) { role = "op"; me = "Оператор"; }
   else if (pass) {
     const u = (await getUsers()).find((x) => clean(x.pass) === pass);
-    if (u) { role = "op"; me = u.name; }
+    if (u) { role = "op"; me = u.name; allowed = Array.isArray(u.rests) && u.rests.length ? u.rests : null; }
   }
   if (!role) {
     if (pass) {
@@ -133,6 +152,7 @@ export default async (req, context) => {
     return J({ error: "auth" }, 401);
   }
 
+  const can = (r) => !allowed || allowed.includes(r);
   const parts = new URL(req.url).pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
   const m = req.method;
 
@@ -154,6 +174,14 @@ export default async (req, context) => {
                ORDER BY MAX(b.date) DESC NULLS LAST, c.name`,
       ]);
       const users = role === "admin" ? await getUsers() : undefined;
+      if (allowed) {
+        // Әкімші тек өз мейрамханасын көреді
+        const cfgF = config ? { ...config, rests: config.rests.filter((r) => can(r.id)) } : config;
+        const bF = bookings.filter((b) => can(b.r));
+        const lF = leads.filter((l) => !l.r || can(l.r));
+        const phones = new Set([...bF.map((b) => b.phone), ...lF.map((l) => l.phone)]);
+        return J({ role, me, config: cfgF, bookings: bF, leads: lF, clients: clients.filter((c) => phones.has(c.phone)) });
+      }
       return J({ role, me, config, bookings, leads, clients, users });
     }
 
@@ -161,6 +189,7 @@ export default async (req, context) => {
     if (parts[0] === "bookings" && !parts[1] && m === "POST") {
       const b = await req.json();
       const cfg = await getConfig();
+      if (!can(b.r)) return J({ error: "forbidden" }, 403);
       const rest = cfg?.rests?.find((x) => x.id === b.r);
       const hall = rest?.halls?.find((x) => x.id === b.h);
       const slot = cfg?.slots?.find((x) => x.id === b.slot);
@@ -194,6 +223,15 @@ export default async (req, context) => {
     }
 
     // Статус / аванс өзгерту
+    if (parts[0] === "bookings" && parts[1] && allowed) {
+      const own = await db.sql`SELECT r FROM bookings WHERE id = ${int(parts[1])}`;
+      if (own.length && !can(own[0].r)) return J({ error: "forbidden" }, 403);
+    }
+    if (parts[0] === "leads" && parts[1] && allowed) {
+      const own = await db.sql`SELECT r FROM leads WHERE id = ${int(parts[1])}`;
+      if (own.length && own[0].r && !can(own[0].r)) return J({ error: "forbidden" }, 403);
+    }
+
     if (parts[0] === "bookings" && parts[1] && m === "PATCH") {
       const b = await req.json();
       const st = STATUSES.includes(b.status) ? b.status : null;
@@ -222,7 +260,11 @@ export default async (req, context) => {
       if (role !== "admin") return J({ error: "admin_only" }, 403);
       const list = await req.json();
       if (!Array.isArray(list) || list.length > 30) return J({ error: "bad" }, 400);
-      const users = list.map((u) => ({ name: str(u?.name, 60), pass: clean(str(u?.pass, 60)) }));
+      const ids = new Set(((await getConfig())?.rests || []).map((r) => r.id));
+      const users = list.map((u) => ({
+        name: str(u?.name, 60), pass: clean(str(u?.pass, 60)),
+        rests: (Array.isArray(u?.rests) ? u.rests : []).filter((x) => ids.has(x)).slice(0, 20),
+      }));
       const seen = new Set();
       for (const u of users) {
         if (!u.name) return J({ error: "name" }, 400);
@@ -241,6 +283,7 @@ export default async (req, context) => {
       const name = str(b.name, 100);
       const phone = normPhone(b.phone);
       if (!name || phone.length < 8) return J({ error: "contact" }, 400);
+      if (b.r && !can(b.r)) return J({ error: "forbidden" }, 403);
       const cfg = await getConfig();
       const rest = cfg?.rests?.find((x) => x.id === b.r);
       const date = DATE.test(String(b.date || "")) ? b.date : null;
@@ -280,6 +323,8 @@ export default async (req, context) => {
       if (role !== "admin") return J({ error: "admin_only" }, 403);
       const cfg = await req.json();
       if (!cfg || !Array.isArray(cfg.rests) || !Array.isArray(cfg.slots)) return J({ error: "bad" }, 400);
+      enforceRests(cfg);
+      delete cfg.locked;
       await db.sql`INSERT INTO settings (key, value) VALUES (${KEY}, ${JSON.stringify(cfg)}::jsonb)
                    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
       return J({ ok: true });
