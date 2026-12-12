@@ -35,7 +35,7 @@ const EVENTS = [
   { t: "Садақа, ас", p: 0 }, { t: "Корпоратив", p: 0 },
 ];
 const SEEDS = {
-  // Әлібек: Dias Hall + Sadia
+  // Әлібек: Dias Hall + Sadia + Айзере
   "352dc416-a663-4c18-ad7f-64dcd3b86af5": {
     prepay: 30,
     deposit: 100000,
@@ -51,6 +51,12 @@ const SEEDS = {
         id: "r2", name: "Sadia", cuisine: "", hours: "", kaspi: "",
         halls: [{ id: "h1", n: "Зал", min: 1, cap: 300 }],
         tiers: [{ n: "Стандарт", p: 16500 }, { n: "Премиум", p: 18500 }, { n: "Люкс", p: 20500 }],
+        menus: EVENTS, extras: [],
+      },
+      {
+        id: "r3", name: "Айзере", cuisine: "", hours: "", kaspi: "",
+        halls: [{ id: "h1", n: "Зал", min: 1, cap: 300 }],
+        tiers: [],
         menus: EVENTS, extras: [],
       },
     ],
