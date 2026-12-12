@@ -44,6 +44,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--free);outl
 .day{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 4px;min-height:58px;cursor:pointer;text-align:center;font:600 14px Inter;color:var(--ink)}
 .day.past{opacity:.45}.day.today{border-color:var(--br)}
 .m{height:6px;border-radius:3px;background:var(--soft);margin-top:5px;overflow:hidden}.m i{display:block;height:100%;background:var(--busy)}
+.hb{display:flex;gap:2px;height:7px;margin-top:4px}.hb i{flex:1;background:var(--soft);border-radius:2px}.hb i.on{background:var(--busy)}
 .lg{font-size:13px;color:var(--mut);margin:8px 2px}
 .bk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
 .bk .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.bk .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
@@ -98,7 +99,7 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0
 <section id="v-cal" hidden>
  <div class="bar"><label>Ресторан<select id="calR"></select></label>
  <label>Ай<div class="seg"><button id="pm">‹</button><button id="mn" style="flex:3"></button><button id="nm">›</button></div></label></div>
- <p class="lg">Әр күнде екі жолақ: үстінгісі күндізгі, астыңғысы кешкі уақыт. Қызыл бөлігі — бос емес залдар үлесі. Күнді бассаңыз, бос залдар ашылады.</p>
+ <p class="lg" id="calLg"></p>
  <div class="cal" id="cal"></div>
 </section>
 <section id="v-list" hidden>
@@ -264,10 +265,12 @@ function fillSel(sel,first){if(sel.dataset.k===JSON.stringify(cfg.rests.map(r=>r
  sel.innerHTML=`<option value="">${first}</option>`+cfg.rests.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');sel.value=v;sel.dataset.k=JSON.stringify(cfg.rests.map(r=>r.id+r.name))}
 function renderCal(){if(!cfg)return;const sel=$('#calR');fillSel(sel,'Барлық ресторан');
  const rid=sel.value,rs=cfg.rests.filter(r=>!rid||r.id===rid),tot=rs.reduce((n,r)=>n+r.halls.length,0)||1;
+ const hl=[];rs.forEach(r=>r.halls.forEach(h=>hl.push({r,h})));const perHall=hl.length<=6;
+ $('#calLg').innerHTML=perHall?`Әр күнде әр залға бір сызық: ${hl.map((x,i)=>`<b>${i+1}</b> — ${esc((rs.length>1?x.r.name+', ':'')+x.h.n)}`).join(' · ')}. Сызықтың сол жартысы — ${esc((cfg.slots[0]||{}).n||'күндіз')}, оң жартысы — ${esc((cfg.slots[1]||{}).n||'кеш')}. Қызыл — бос емес, сұр — бос. Күнді бассаңыз, бос залдар ашылады.`:'Әр күнде екі жолақ: үстінгісі күндізгі, астыңғысы кешкі уақыт. Қызыл бөлігі — бос емес залдар үлесі. Ресторанды таңдасаңыз, әр зал бөлек көрінеді. Күнді бассаңыз, бос залдар ашылады.';
  const y=calM.getFullYear(),mo=calM.getMonth(),first=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate();
  $('#mn').textContent=MON[mo]+' '+y;let h=WD.map(w=>`<div class="h">${w}</div>`).join('')+'<div></div>'.repeat(first);
  for(let d=1;d<=days;d++){const ds=iso(new Date(y,mo,d));
-  const bars=cfg.slots.map(s=>{const n=bookings.filter(b=>b.date===ds&&b.slot===s.id&&rs.some(r=>r.id===b.r)).length;return `<div class="m" title="${esc(s.n)}: ${n}/${tot}"><i style="width:${Math.min(100,n/tot*100)}%"></i></div>`}).join('');
+  const bars=perHall?hl.map(x=>`<div class="hb" title="${esc(x.r.name+' — '+x.h.n)}">`+cfg.slots.map(s=>`<i class="${bookings.some(b=>b.date===ds&&b.slot===s.id&&b.r===x.r.id&&b.h===x.h.id)?'on':''}"></i>`).join('')+'</div>').join(''):cfg.slots.map(s=>{const n=bookings.filter(b=>b.date===ds&&b.slot===s.id&&rs.some(r=>r.id===b.r)).length;return `<div class="m" title="${esc(s.n)}: ${n}/${tot}"><i style="width:${Math.min(100,n/tot*100)}%"></i></div>`}).join('');
   h+=`<button class="day ${ds<today?'past':''} ${ds===today?'today':''}" data-d="${ds}">${d}${bars}</button>`}
  $('#cal').innerHTML=h;}
 $('#calR').onchange=renderCal;$('#pm').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderCal()};$('#nm').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal()};
