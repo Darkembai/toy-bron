@@ -177,6 +177,7 @@ const allHalls=()=>((cfg&&cfg.rests)||[]).reduce((n,r)=>n+r.halls.length,0);
 /* API */
 async function api(path,opt={}){
  const r=await fetch('/api/'+path,{...opt,headers:{'content-type':'application/json','x-pass':encodeURIComponent(pass)}});
+ if(r.status===429){showLogin('Тым көп қате әрекет. 15 минуттан кейін қайталаңыз.');throw Object.assign(new Error('auth'),{code:'auth'})}
  if(r.status===401){showLogin(pass?'Құпиясөз қате':'');throw Object.assign(new Error('auth'),{code:'auth'})}
  let d={};try{d=await r.json()}catch{}
  if(!r.ok)throw Object.assign(new Error(d.error||'err'),{code:d.error||'err',status:r.status});

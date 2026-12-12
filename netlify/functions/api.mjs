@@ -106,6 +106,11 @@ export default async (req, context) => {
   if (!P || !A) return J({ error: "not_configured" }, 500);
 
   const pass = clean(decodeURIComponent(req.headers.get("x-pass") || ""));
+  // Бір IP-ден 15 минутта 10 қате әрекеттен кейін кіру уақытша жабылады
+  const ip = context?.ip || req.headers.get("x-nf-client-connection-ip") || "?";
+  const [{ n: fails }] = await db.sql`SELECT COUNT(*)::int AS n FROM auth_fails WHERE ip = ${ip} AND at > now() - interval '15 minutes'`;
+  if (fails >= 10) return J({ error: "locked" }, 429);
+
   let role = null, me = "";
   if (pass && pass === A) { role = "admin"; me = "Бас әкімші"; }
   else if (pass && pass === P) { role = "op"; me = "Оператор"; }
@@ -113,7 +118,13 @@ export default async (req, context) => {
     const u = (await getUsers()).find((x) => clean(x.pass) === pass);
     if (u) { role = "op"; me = u.name; }
   }
-  if (!role) return J({ error: "auth" }, 401);
+  if (!role) {
+    if (pass) {
+      await db.sql`INSERT INTO auth_fails (ip) VALUES (${ip})`;
+      if (Math.random() < 0.05) await db.sql`DELETE FROM auth_fails WHERE at < now() - interval '1 day'`;
+    }
+    return J({ error: "auth" }, 401);
+  }
 
   const parts = new URL(req.url).pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
   const m = req.method;
