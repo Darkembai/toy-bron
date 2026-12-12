@@ -6,7 +6,15 @@ const J = (d, s = 200) => Response.json(d, { status: s });
 const str = (v, n = 200) => String(v ?? "").trim().slice(0, n);
 const int = (v) => Math.max(0, Math.round(Number(v) || 0));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const STATUSES = ["reserved", "paid", "done"];
+const STATUSES = ["reserved", "paid", "half", "full", "done"];
+const LEAD_REMIND_H = 12; // келушіге қанша сағаттан кейін қайта хабарласу
+
+// Уақыт белгісі (Ақтөбе, UTC+5) — келушінің ескертулер тарихына
+function stamp() {
+  const d = new Date(Date.now() + 5 * 3600e3);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
 
 // +7XXXXXXXXXX түріне келтіру
 function normPhone(v) {
@@ -20,6 +28,35 @@ function normPhone(v) {
 const FIRST_SITE = "ee2816aa-5792-4a29-aeb2-25c1bfee5994";
 let KEY = "config";
 let UKEY = "users";
+
+// Жаңа сайттардың бастапқы баптауы (сайт id бойынша). Әкімші кейін «Баптау» бетінен өзгертеді.
+const EVENTS = [
+  { t: "Той, ұзату", p: 0 }, { t: "Мерейтой, туған күн", p: 0 }, { t: "Көңіл шай", p: 0 },
+  { t: "Садақа, ас", p: 0 }, { t: "Корпоратив", p: 0 },
+];
+const SEEDS = {
+  // Әлібек: Dias Hall + Sadia
+  "352dc416-a663-4c18-ad7f-64dcd3b86af5": {
+    prepay: 30,
+    deposit: 100000,
+    slots: [{ id: "day", n: "Түскі ас", t: "12:00–17:00" }, { id: "night", n: "Кешкі той", t: "18:00–01:00" }],
+    rests: [
+      {
+        id: "r1", name: "Dias Hall", cuisine: "", hours: "", kaspi: "",
+        halls: [{ id: "h1", n: "Үлкен зал", min: 1, cap: 300 }, { id: "h2", n: "Кіші зал", min: 1, cap: 100 }],
+        tiers: [{ n: "Стандарт", p: 13000 }, { n: "Премиум", p: 16000 }],
+        menus: EVENTS, extras: [],
+      },
+      {
+        id: "r2", name: "Sadia", cuisine: "", hours: "", kaspi: "",
+        halls: [{ id: "h1", n: "Зал", min: 1, cap: 300 }],
+        tiers: [{ n: "Стандарт", p: 16500 }, { n: "Премиум", p: 18500 }, { n: "Люкс", p: 20500 }],
+        menus: EVENTS, extras: [],
+      },
+    ],
+  },
+};
+function seedFor(siteId) { return SEEDS[siteId] ? JSON.parse(JSON.stringify(SEEDS[siteId])) : null; }
 
 // Әкімшілер тізімі: [{ name, pass }] — бас әкімші «Баптау» бетінен басқарады
 async function getUsers() {
@@ -46,7 +83,7 @@ function template() {
 
 async function getConfig() {
   const rows = await db.sql`SELECT value FROM settings WHERE key = ${KEY}`;
-  return rows[0]?.value || (KEY === "config" ? null : template());
+  return rows[0]?.value || (KEY === "config" ? null : seedFor(KEY.slice(7)) || template());
 }
 
 export default async (req, context) => {
@@ -78,10 +115,14 @@ export default async (req, context) => {
   try {
     // Барлық деректер
     if (parts[0] === "data" && m === "GET") {
-      const [config, bookings, clients] = await Promise.all([
+      const [config, bookings, leads, clients] = await Promise.all([
         getConfig(),
         db.sql`SELECT id, date, slot, r, h, rn, hn, type, g, menu, pp, extras, total, av, name, phone, c, status, by_name, created_at
                FROM bookings ORDER BY date, slot`,
+        db.sql`SELECT id, r, rn, name, phone, date, g, reason, notes, status, remind_at, by_name, created_at,
+                      (status = 'open' AND remind_at <= now()) AS due
+               FROM leads WHERE status = 'open' OR created_at > now() - interval '60 days'
+               ORDER BY (status = 'open') DESC, remind_at`,
         db.sql`SELECT c.phone, c.name, c.note, COUNT(b.id)::int AS n,
                       COALESCE(SUM(b.total), 0)::float8 AS sum, MAX(b.date) AS last
                FROM clients c LEFT JOIN bookings b ON b.phone = c.phone
@@ -89,7 +130,7 @@ export default async (req, context) => {
                ORDER BY MAX(b.date) DESC NULLS LAST, c.name`,
       ]);
       const users = role === "admin" ? await getUsers() : undefined;
-      return J({ role, me, config, bookings, clients, users });
+      return J({ role, me, config, bookings, leads, clients, users });
     }
 
     // Жаңа бронь (баға серверде қайта есептеледі)
@@ -104,6 +145,7 @@ export default async (req, context) => {
       if (g < int(hall.min) || g > int(hall.cap)) return J({ error: "guests" }, 400);
       const types = (rest.menus || []).map((x) => x.t);
       if (!types.includes(b.type)) return J({ error: "menu" }, 400);
+      const tier = (rest.tiers || []).some((x) => x.n === b.menu) ? str(b.menu, 60) : "";
       const pp = int(b.pp); // 1 адамға баға — оператор еркін енгізеді
       if (pp < 100 || pp > 10000000) return J({ error: "price" }, 400);
       const chosen = Array.isArray(b.extras) ? b.extras : [];
@@ -112,13 +154,13 @@ export default async (req, context) => {
       const name = str(b.name, 100);
       const phone = normPhone(b.phone);
       if (!name || phone.length < 8) return J({ error: "contact" }, 400);
-      const status = b.status === "paid" ? "paid" : "reserved";
+      const status = STATUSES.includes(b.status) && b.status !== "done" ? b.status : "reserved";
 
       await db.sql`INSERT INTO clients (phone, name) VALUES (${phone}, ${name})
                    ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name`;
       const rows = await db.sql`
         INSERT INTO bookings (date, slot, r, h, rn, hn, type, g, menu, pp, extras, total, av, name, phone, c, status, by_name)
-        VALUES (${b.date}, ${slot.id}, ${rest.id}, ${hall.id}, ${rest.name}, ${hall.n}, ${b.type}, ${g}, ${''}, ${pp},
+        VALUES (${b.date}, ${slot.id}, ${rest.id}, ${hall.id}, ${rest.name}, ${hall.n}, ${b.type}, ${g}, ${tier}, ${pp},
                 ${JSON.stringify(ex.map((x) => x.n))}::jsonb, ${total}, ${Math.min(int(b.av), total)}, ${name}, ${phone},
                 ${str(b.c, 300)}, ${status}, ${me})
         ON CONFLICT (date, slot, r, h) DO NOTHING
@@ -167,6 +209,46 @@ export default async (req, context) => {
       await db.sql`INSERT INTO settings (key, value) VALUES (${UKEY}, ${JSON.stringify(users)}::jsonb)
                    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
       return J({ ok: true });
+    }
+
+    // Келушілер: жаңа келуші
+    if (parts[0] === "leads" && !parts[1] && m === "POST") {
+      const b = await req.json();
+      const name = str(b.name, 100);
+      const phone = normPhone(b.phone);
+      if (!name || phone.length < 8) return J({ error: "contact" }, 400);
+      const cfg = await getConfig();
+      const rest = cfg?.rests?.find((x) => x.id === b.r);
+      const date = DATE.test(String(b.date || "")) ? b.date : null;
+      const note = str(b.note, 500);
+      const notes = note ? `${stamp()} ${me}: ${note}` : "";
+      const rows = await db.sql`INSERT INTO leads (r, rn, name, phone, date, g, reason, notes, remind_at, by_name)
+        VALUES (${rest?.id || null}, ${rest?.name || null}, ${name}, ${phone}, ${date}, ${int(b.g)}, ${str(b.reason, 60)},
+                ${notes}, now() + make_interval(hours => ${LEAD_REMIND_H}::int), ${me})
+        RETURNING id`;
+      return J({ id: rows[0].id }, 201);
+    }
+
+    // Келушімен жұмыс: хабарластым (12 сағатқа жабылады) / бронь жасады / бас тартты / қайта ашу
+    if (parts[0] === "leads" && parts[1] && m === "PATCH") {
+      const b = await req.json();
+      const id = int(parts[1]);
+      const note = str(b.note, 500);
+      const line = note ? `${stamp()} ${me}: ${note}` : "";
+      const reason = b.reason == null ? null : str(b.reason, 60);
+      let rows;
+      if (b.action === "contact") {
+        rows = await db.sql`UPDATE leads SET remind_at = now() + make_interval(hours => ${LEAD_REMIND_H}::int),
+            reason = COALESCE(${reason}::text, reason),
+            notes = CASE WHEN ${line}::text = '' THEN notes WHEN notes = '' THEN ${line}::text ELSE notes || E'\n' || ${line}::text END
+          WHERE id = ${id} RETURNING id`;
+      } else if (["won", "lost", "open"].includes(b.action)) {
+        rows = await db.sql`UPDATE leads SET status = ${b.action},
+            remind_at = CASE WHEN ${b.action}::text = 'open' THEN now() ELSE remind_at END,
+            notes = CASE WHEN ${line}::text = '' THEN notes WHEN notes = '' THEN ${line}::text ELSE notes || E'\n' || ${line}::text END
+          WHERE id = ${id} RETURNING id`;
+      } else return J({ error: "bad" }, 400);
+      return rows.length ? J({ ok: true }) : J({ error: "not_found" }, 404);
     }
 
     // Баптау (тек әкімші)

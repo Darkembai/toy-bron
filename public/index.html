@@ -49,6 +49,10 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--free);outl
 .bk .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.bk .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
 .bk .acts select{width:auto;min-height:36px;padding:6px 8px;font-size:14px}
 .st{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft)}
+.st.half,.st.full{background:rgba(8,133,125,.15);background:color-mix(in srgb,var(--free) 18%,transparent);color:var(--free)}.st.full{font-weight:700}
+.badge[hidden]{display:none}.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:#fff;color:var(--br);font:700 12px/20px Inter,sans-serif;text-align:center}
+.alert{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(180,35,24,.1);background:color-mix(in srgb,var(--busy) 12%,transparent);border:1px solid var(--busy);color:var(--ink);border-radius:14px;padding:10px 14px;margin:0 0 12px}
+.bk.due{border:2px solid var(--busy)}.hist{white-space:pre-line;font-size:13px;color:var(--mut);background:var(--soft);border-radius:10px;padding:8px 10px;margin-top:8px}
 .st.paid{background:rgba(8,133,125,.15);background:color-mix(in srgb,var(--free) 18%,transparent);color:var(--free)}.st.done{color:var(--mut)}
 .num{white-space:nowrap;font-variant-numeric:tabular-nums}
 .sheet{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
@@ -79,9 +83,10 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0
  <button class="btn" type="submit">Кіру</button>
 </form></div>
 <header><div class="hd"><div><h1>Той брондау</h1><p id="hsub">Жүктелуде…</p></div><button class="out" id="logout">Шығу</button></div>
-<nav role="tablist"><button data-t="find" aria-selected="true">Бос зал</button><button data-t="cal">Күнтізбе</button><button data-t="list">Брондар</button><button data-t="cli">Клиенттер</button><button data-t="set">Баптау</button></nav></header>
+<nav role="tablist"><button data-t="find" aria-selected="true">Бос зал</button><button data-t="cal">Күнтізбе</button><button data-t="list">Брондар</button><button data-t="lead">Келушілер<span class="badge" id="ldue" hidden></span></button><button data-t="cli">Клиенттер</button><button data-t="set">Баптау</button></nav></header>
 <main>
 <section id="v-find">
+ <div id="dueAlert"></div>
  <div class="bar">
   <label>Күні<input type="date" id="date"></label>
   <label>Уақыты<div class="seg" id="slots"></div></label>
@@ -100,6 +105,11 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0
  <div class="bar"><label>Ресторан<select id="lR"></select></label><label>Көрсету<select id="lW"><option value="up">Алдағы брондар</option><option value="past">Өткендер</option><option value="all">Барлығы</option></select></label><label>Іздеу<input id="lQ" placeholder="аты не телефон"></label></div>
  <p class="sum" id="lsum"></p><div id="blist"></div>
 </section>
+<section id="v-lead" hidden>
+ <p class="note" style="margin:0 0 10px">Ресторанды көріп кеткен, бірақ бронь жасамаған адамдар. «Хабарластым» батырмасын басқанда карточка 12 сағатқа жабылады, содан кейін қайта ашылып, қызыл болып шығады.</p>
+ <div class="bar"><label>Көрсету<select id="ldW"><option value="open">Белсенді</option><option value="closed">Жабылғандар</option></select></label><label>Іздеу<input id="ldQ" placeholder="аты не телефон"></label><label>&nbsp;<button class="btn" id="ldAdd" type="button">+ Келуші қосу</button></label></div>
+ <p class="sum" id="ldsum"></p><div id="ldlist"></div>
+</section>
 <section id="v-cli" hidden>
  <div class="bar"><label>Іздеу<input id="cQ" placeholder="аты не телефон"></label></div>
  <p class="sum" id="csum"></p><div id="clist"></div>
@@ -112,20 +122,35 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0
   <label>Іс-шара түрі<select id="f-type"></select></label>
   <label>Қонақ саны<input type="number" id="f-g" min="1" inputmode="numeric"></label>
  </div>
+ <label id="f-tierw" hidden>Мәзір<select id="f-tier"></select></label>
  <p class="err" id="f-gerr"></p>
  <label>1 адамға баға, ₸<input type="number" id="f-pp" min="0" step="500" inputmode="numeric" placeholder="мысалы 25000"></label><p class="note" id="f-pph"></p>
  <label style="margin-top:12px">Қосымша қызметтер</label><div class="opts" id="f-ex"></div>
- <div class="total"><div class="row"><span>Барлығы</span><span id="t-calc"></span></div><div class="big num" id="t-sum">0 ₸</div><div class="row"><span>Аванс</span><span class="num" id="t-av"></span></div></div>
+ <div class="total"><div class="row"><span>Барлығы</span><span id="t-calc"></span></div><div class="big num" id="t-sum">0 ₸</div><div class="row"><span id="t-avl">Аванс</span><span class="num" id="t-av"></span></div></div>
  <div class="grid2">
   <label>Тапсырыс беруші<input id="f-n" autocomplete="name"></label>
   <label>Телефон<input id="f-p" type="tel" inputmode="tel" placeholder="+7 7__ ___ __ __" list="phones"></label>
-  <label>Аванс, ₸<input id="f-av" type="number" inputmode="numeric"></label>
-  <label>Статус<select id="f-st"><option value="reserved">Алдын ала</option><option value="paid">Аванс төленді</option></select></label>
+  <label id="f-avl">Аванс, ₸<input id="f-av" type="number" inputmode="numeric"></label>
+  <label>Статус<select id="f-st"></select></label>
  </div>
  <label style="margin-top:10px">Ескерту<input id="f-c" placeholder="торт, безендіру, т.б."></label>
  <datalist id="phones"></datalist>
  <p class="err" id="f-err"></p>
  <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" id="f-x">Жабу</button><button class="btn" id="f-ok">Брондау</button></div>
+</div></div>
+<div class="sheet" id="lsheet"><div class="panel" role="dialog" aria-modal="true" aria-labelledby="ls-t">
+ <h2 id="ls-t" style="font-size:22px">Жаңа келуші</h2><p class="sub">Келіп көрді, бірақ әзірге бронь жасаған жоқ</p>
+ <div class="grid2">
+  <label>Аты-жөні<input id="l-n" autocomplete="off"></label>
+  <label>Телефон<input id="l-p" type="tel" inputmode="tel" placeholder="+7 7__ ___ __ __"></label>
+  <label>Ресторан<select id="l-r"></select></label>
+  <label>Қай күнге қарады<input id="l-d" type="date"></label>
+  <label>Қонақ саны<input id="l-g" type="number" min="0" inputmode="numeric"></label>
+  <label>Неге бронь жасамады<select id="l-why"></select></label>
+ </div>
+ <label style="margin-top:10px">Түсініктеме<input id="l-c" placeholder="мысалы: бағаны ойланып, күйеуімен ақылдасамын деді"></label>
+ <p class="err" id="l-err"></p>
+ <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" id="l-x" type="button">Жабу</button><button class="btn" id="l-ok" type="button">Сақтау</button></div>
 </div></div>
 <script>window.onerror=function(m){var h=document.getElementById('hsub');if(h){h.textContent='Қате: '+m;h.style.color='#fff'}};</script>
 <script>
@@ -134,12 +159,16 @@ if(!window.structuredClone)window.structuredClone=function(o){return JSON.parse(
 const $=s=>document.querySelector(s),esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Math.round(+n||0).toLocaleString('ru-RU')+' ₸';
 const MON=['қаңтар','ақпан','наурыз','сәуір','мамыр','маусым','шілде','тамыз','қыркүйек','қазан','қараша','желтоқсан'],WD=['дс','сс','ср','бс','жм','сб','жс'];
-const STL={reserved:'Алдын ала',paid:'Аванс төленді',done:'Өтті'};
+const REASONS=['Зал кішкентай','Қымбат деді','Күнін ойланады','Басқа ресторан қарап жүр','Отбасымен ақылдасады','Басқа себеп'];
+let STL={};
+const dep=()=>+((cfg&&cfg.deposit)||0);
+function setSTL(){STL=dep()?{reserved:'Бронь ақысы күтілуде',paid:'Бронь ақысы төленді ('+money(dep())+')',half:'Жартысы төленді',full:'Толық төленді',done:'Той өтті'}:{reserved:'Алдын ала',paid:'Аванс төленді',half:'Жартысы төленді',full:'Толық төленді',done:'Өтті'}}
+const paidFor=(b,s)=>s==='full'||s==='done'?b.total:s==='half'?Math.max(b.av,Math.round(b.total/2)):s==='paid'?Math.max(b.av,dep()||b.av):b.av;
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=iso(new Date());
 const nice=s=>{if(!s)return '';const [y,m,d]=s.split('-');return (+d)+' '+MON[m-1]+' '+y};
 let pass='';try{pass=localStorage.getItem('tb_pass')||''}catch{}
-let me='',users=[],udraft=null,role=null,cfg=null,bookings=[],clients=[],slot=null,calM=new Date(),cur=null,draft=null,loaded=false;
+let leads=[],prefill=null,me='',users=[],udraft=null,role=null,cfg=null,bookings=[],clients=[],slot=null,calM=new Date(),cur=null,draft=null,loaded=false;
 $('#date').value=today;
 const st=k=>((cfg&&cfg.slots)||[]).find(s=>s.id===k);
 const findB=(d,s,r,h)=>bookings.find(b=>b.date===d&&b.slot===s&&b.r===r&&b.h===h);
@@ -155,7 +184,7 @@ async function api(path,opt={}){
 async function load(){
  try{const d=await api('data');role=d.role;cfg=d.config;me=d.me||'';users=d.users||[];
   bookings=(d.bookings||[]).map(b=>({...b,_id:String(b.id),g:+b.g,pp:+b.pp,total:+b.total,av:+b.av}));
-  clients=d.clients||[];loaded=true;
+  clients=d.clients||[];leads=d.leads||[];loaded=true;setSTL();
   $('#hsub').textContent=cfg?`${cfg.rests.length} ресторан, ${allHalls()} зал — бір күнтізбеде · ${esc(me||(role==='admin'?'әкімші':'оператор'))}`:'Баптау әлі енгізілмеген';
   render();
  }catch(e){if(e.code!=='auth')$('#hsub').textContent=e.code==='not_configured'?'Сервер бапталмаған: құпиясөздер орнатылмаған':'Серверге қосылу мүмкін болмады, қайта көріңіз';}}
@@ -166,9 +195,9 @@ $('#logout').onclick=()=>{pass='';try{localStorage.removeItem('tb_pass')}catch{}
 /* tabs */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
 function show(t){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
- ['find','cal','list','cli','set'].forEach(k=>$('#v-'+k).hidden=k!==t);if(t==='set'){draft=null;udraft=null;renderSet()}render();}
+ ['find','cal','list','lead','cli','set'].forEach(k=>$('#v-'+k).hidden=k!==t);if(t==='set'){draft=null;udraft=null;renderSet()}render();}
 
-function render(){renderSlots();renderFind();renderCal();renderList();renderCli();}
+function render(){renderSlots();renderFind();renderCal();renderList();renderLeads();renderCli();}
 function renderSlots(){if(!cfg)return;if(!slot||!st(slot))slot=cfg.slots[cfg.slots.length-1].id;
  $('#slots').innerHTML=cfg.slots.map(s=>`<button data-s="${esc(s.id)}" class="${s.id===slot?'on':''}">${esc(s.n)}<small>${esc(s.t)}</small></button>`).join('');}
 $('#slots').onclick=e=>{const b=e.target.closest('button');if(b){slot=b.dataset.s;render();}};
@@ -192,22 +221,26 @@ $('#board').onclick=e=>{const b=e.target.closest('button[data-ri]');if(b)openShe
 function openSheet(ri,hi){const r=cfg.rests[ri],h=r.halls[hi];cur={r,h,date:$('#date').value,slot};
  $('#sh-t').textContent=r.name+' — '+h.n;$('#sh-s').textContent=nice(cur.date)+', '+st(slot).n+' '+st(slot).t+' · '+h.min+'–'+h.cap+' адам';
  const types=[...new Set(r.menus.map(m=>m.t))];$('#f-type').innerHTML=types.map(t=>`<option>${esc(t)}</option>`).join('');
- $('#f-g').value=$('#guests').value||h.min;$('#f-n').value=$('#f-p').value=$('#f-c').value='';$('#f-av').value='';$('#f-av').dataset.touched='';$('#f-st').value='reserved';$('#f-err').textContent='';
+ $('#f-g').value=$('#guests').value||h.min;$('#f-n').value=$('#f-p').value=$('#f-c').value='';$('#f-av').value='';$('#f-av').dataset.touched='';$('#f-err').textContent='';
+ if(prefill){$('#f-n').value=prefill.name||'';$('#f-p').value=prefill.phone||'';if(prefill.g)$('#f-g').value=prefill.g;prefill=null}
+ $('#f-st').innerHTML=['reserved','paid','half','full'].map(k=>`<option value="${k}">${esc(STL[k])}</option>`).join('');$('#f-st').value='reserved';
+ $('#f-avl').firstChild.textContent=dep()?'Төленген сома, ₸':'Аванс, ₸';
+ const tiers=r.tiers||[];$('#f-tierw').hidden=!tiers.length;$('#f-tier').innerHTML=tiers.map((t,i)=>`<option value="${i}">${esc(t.n)} — ${money(t.p)}</option>`).join('');
  $('#phones').innerHTML=clients.map(c=>`<option value="${esc(c.phone)}">${esc(c.name)}</option>`).join('');
  $('#f-pp').dataset.touched='';fillMenus();$('#f-ex').innerHTML=(r.extras||[]).map((x,i)=>`<label class="opt"><input type="checkbox" data-x="${i}" ${+x.p===0?'checked disabled':''}><span>${esc(x.n)}</span><span class="num">${+x.p===0?'кіреді':money(x.p)}</span></label>`).join('')||'<p class="note">Қосымша қызмет енгізілмеген</p>';
  $('#sheet').classList.add('on');calc();$('#f-g').focus();}
 const defP=(r,t)=>+(((r.menus||[]).find(m=>m.t===t)||{}).p)||0;
-function fillMenus(){const d=defP(cur.r,$('#f-type').value);if(!$('#f-pp').dataset.touched)$('#f-pp').value=d||'';
+function fillMenus(){const tiers=cur.r.tiers||[];const tp=tiers.length?+tiers[+$('#f-tier').value||0].p||0:0;const d=tp||defP(cur.r,$('#f-type').value);if(!$('#f-pp').dataset.touched)$('#f-pp').value=d||'';
  $('#f-pph').textContent=d?'Ұсынылатын баға: '+money(d)+' — кез келген соманы жаза аласыз':'Бағаны клиентпен келісіп жазыңыз';}
 function calc(){if(!cur)return 0;const g=+$('#f-g').value||0,pp=+$('#f-pp').value||0;
  let ex=0;document.querySelectorAll('#f-ex input:checked:not(:disabled)').forEach(i=>ex+=+cur.r.extras[i.dataset.x].p||0);
  const tot=g*pp+ex;$('#t-sum').textContent=money(tot);$('#t-calc').textContent=`${g} × ${money(pp)}${ex?' + '+money(ex):''}`;
- const pct=cfg.prepay||30;if(!$('#f-av').dataset.touched)$('#f-av').value=Math.round(tot*pct/100);
- $('#t-av').textContent=money($('#f-av').value)+' · қалғаны '+money(tot-(+$('#f-av').value||0));
+ const pct=cfg.prepay||30,s0=$('#f-st').value;if(!$('#f-av').dataset.touched)$('#f-av').value=dep()?(s0==='reserved'?0:paidFor({av:0,total:tot},s0)):Math.round(tot*pct/100);
+ $('#t-avl').textContent=dep()?'Төленді':'Аванс';$('#t-av').textContent=money($('#f-av').value)+' · қалғаны '+money(tot-(+$('#f-av').value||0));
  $('#f-gerr').textContent=g>cur.h.cap?`Бұл зал ${cur.h.cap} адамнан артық сыймайды`:(g&&g<cur.h.min?`Бұл зал кемі ${cur.h.min} адамнан қабылдайды`:'');return tot;}
-$('#f-type').onchange=()=>{fillMenus();calc()};['#f-g','#f-pp','#f-ex'].forEach(s=>$(s).addEventListener('input',calc));
+$('#f-type').onchange=()=>{fillMenus();calc()};$('#f-tier').onchange=()=>{$('#f-pp').dataset.touched='';fillMenus();calc()};['#f-g','#f-pp','#f-ex'].forEach(s=>$(s).addEventListener('input',calc));
 $('#f-pp').addEventListener('input',()=>$('#f-pp').dataset.touched=1);
-$('#f-av').oninput=()=>{$('#f-av').dataset.touched=1;calc()};
+$('#f-av').oninput=()=>{$('#f-av').dataset.touched=1;calc()};$('#f-st').onchange=()=>{$('#f-av').dataset.touched='';calc()};
 $('#f-p').onchange=()=>{const c=clients.find(c=>c.phone===$('#f-p').value);if(c&&!$('#f-n').value)$('#f-n').value=c.name};
 $('#f-x').onclick=()=>{$('#sheet').classList.remove('on');cur=null};
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#f-x').onclick()};
@@ -218,7 +251,7 @@ $('#f-ok').onclick=async()=>{
  if(pp<100)return E('1 адамға бағаны жазыңыз.');
  if(!$('#f-n').value.trim()||!$('#f-p').value.trim())return E('Аты мен телефонын жазыңыз.');
  calc();$('#f-ok').disabled=true;E('Сақталуда…');
- try{await api('bookings',{method:'POST',body:JSON.stringify({date:cur.date,slot:cur.slot,r:cur.r.id,h:cur.h.id,type:$('#f-type').value,g,pp,
+ try{await api('bookings',{method:'POST',body:JSON.stringify({date:cur.date,slot:cur.slot,r:cur.r.id,h:cur.h.id,type:$('#f-type').value,g,pp,menu:(cur.r.tiers||[]).length?cur.r.tiers[+$('#f-tier').value||0].n:'',
    extras:[...document.querySelectorAll('#f-ex input:checked')].map(i=>cur.r.extras[i.dataset.x].n),av:+$('#f-av').value||0,status:$('#f-st').value,
    name:$('#f-n').value.trim(),phone:$('#f-p').value.trim(),c:$('#f-c').value.trim()})});
   $('#f-x').onclick();await load();
@@ -242,7 +275,7 @@ $('#cal').onclick=e=>{const b=e.target.closest('[data-d]');if(b){$('#date').valu
 /* bookings list */
 const restOf=b=>((cfg&&cfg.rests)||[]).find(r=>r.id===b.r);
 const kaspiOf=b=>{const k=String((restOf(b)||{}).kaspi||'').trim();return /^https:\/\//.test(k)?k:''};
-const msg=b=>`Сәлеметсіз бе, ${b.name}!\n${b.rn}, ${b.hn}\nКүні: ${nice(b.date)}, ${(st(b.slot)||{}).t||''}\n${b.type}, ${b.g} адам\n1 адамға: ${money(b.pp)}${(b.extras&&b.extras.length)?'\nҚосымша: '+b.extras.join(', '):''}\nБарлығы: ${money(b.total)}\nАванс: ${money(b.av)}, қалғаны: ${money(b.total-b.av)}${kaspiOf(b)&&b.status==='reserved'?`\n\nБроньды растау үшін ${money(b.av)} авансты Kaspi арқылы төлеңіз:\n${kaspiOf(b)}`:''}`;
+const msg=b=>`Сәлеметсіз бе, ${b.name}!\n${b.rn}, ${b.hn}\nКүні: ${nice(b.date)}, ${(st(b.slot)||{}).t||''}\n${b.type}, ${b.g} адам\n1 адамға: ${money(b.pp)}${(b.extras&&b.extras.length)?'\nҚосымша: '+b.extras.join(', '):''}\nБарлығы: ${money(b.total)}\n${dep()?'Төленді':'Аванс'}: ${money(b.av)}, қалғаны: ${money(b.total-b.av)}${kaspiOf(b)&&b.status==='reserved'?`\n\nБроньды растау үшін ${money(dep()||b.av)} Kaspi арқылы төлеңіз:\n${kaspiOf(b)}`:''}`;
 const wa=b=>'https://wa.me/'+String(b.phone).replace(/\D/g,'')+'?text='+encodeURIComponent(msg(b));
 function renderList(){if(!cfg)return;const sel=$('#lR');fillSel(sel,'Барлығы');
  const w=$('#lW').value,q=$('#lQ').value.trim().toLowerCase();
@@ -251,17 +284,17 @@ function renderList(){if(!cfg)return;const sel=$('#lR');fillSel(sel,'Барлы�
  $('#lsum').innerHTML=`<b>${L.length}</b> бронь · сомасы ${money(sum)} · аванс ${money(av)}`;
  $('#blist').innerHTML=L.map(b=>`<div class="bk"><div class="top"><b>${esc(nice(b.date))}, ${esc((st(b.slot)||{}).n||b.slot)} ${esc((st(b.slot)||{}).t||'')}</b><span><span class="st ${esc(b.status)}">${esc(STL[b.status]||b.status)}</span> <b class="num">${money(b.total)}</b></span></div>
  <div>${esc(b.rn)} — ${esc(b.hn)} · ${esc(b.type)} · ${esc(b.g)} адам</div>
- <div class="note">1 адамға: ${money(b.pp)}${(b.extras&&b.extras.length)?' · '+esc(b.extras.join(', ')):''}${b.c?' · '+esc(b.c):''}</div>
- <div class="note">${esc(b.name)} · ${esc(b.phone)} · аванс ${money(b.av)}, қалғаны ${money(b.total-b.av)}${b.by_name?' · енгізген: '+esc(b.by_name):''}</div>
+ <div class="note">${b.menu?'Мәзір: '+esc(b.menu)+' · ':''}1 адамға: ${money(b.pp)}${(b.extras&&b.extras.length)?' · '+esc(b.extras.join(', ')):''}${b.c?' · '+esc(b.c):''}</div>
+ <div class="note">${esc(b.name)} · ${esc(b.phone)} · ${dep()?'төленді':'аванс'} ${money(b.av)}, қалғаны ${money(b.total-b.av)}${b.by_name?' · енгізген: '+esc(b.by_name):''}</div>
  <div class="acts"><select data-st="${esc(b._id)}" aria-label="Статус">${Object.entries(STL).map(([k,v])=>`<option value="${k}" ${k===b.status?'selected':''}>${v}</option>`).join('')}</select>
  <a class="btn sm wa" href="${esc(wa(b))}" target="_blank" rel="noopener">WhatsApp</a>
  ${kaspiOf(b)?`<button class="btn sm ghost" data-kp="${esc(b._id)}">Kaspi сілтемесі</button>`:''}<button class="btn sm ghost" data-cp="${esc(b._id)}">Көшіру</button><button class="btn sm ghost" data-del="${esc(b._id)}">Бас тарту</button></div></div>`).join('')||`<div class="empty">Бронь жоқ</div>`;}
 $('#lR').onchange=$('#lW').onchange=$('#lQ').oninput=renderList;
 $('#blist').onchange=async e=>{const s=e.target.closest('[data-st]');if(!s)return;
- try{await api('bookings/'+s.dataset.st,{method:'PATCH',body:JSON.stringify({status:s.value})});await load()}catch{alertRow(s,'Сақталмады')}};
+ const bk=bookings.find(x=>x._id===s.dataset.st);try{await api('bookings/'+s.dataset.st,{method:'PATCH',body:JSON.stringify({status:s.value,av:paidFor(bk,s.value)})});await load()}catch{alertRow(s,'Сақталмады')}};
 function alertRow(el,t){const n=document.createElement('span');n.className='err';n.textContent=' '+t;el.after(n)}
 $('#blist').onclick=async e=>{const c=e.target.closest('[data-cp]'),d=e.target.closest('[data-del]'),kp=e.target.closest('[data-kp]');
- if(kp){const b=bookings.find(x=>x._id===kp.dataset.kp);try{await navigator.clipboard.writeText(`Аванс: ${money(b.av)}\nKaspi арқылы төлеу: ${kaspiOf(b)}`);kp.textContent='Көшірілді ✓'}catch{kp.textContent='Көшіру болмады'}}
+ if(kp){const b=bookings.find(x=>x._id===kp.dataset.kp);try{await navigator.clipboard.writeText(`${dep()?'Бронь ақысы':'Аванс'}: ${money(dep()||b.av)}\nKaspi арқылы төлеу: ${kaspiOf(b)}`);kp.textContent='Көшірілді ✓'}catch{kp.textContent='Көшіру болмады'}}
  if(c){const b=bookings.find(x=>x._id===c.dataset.cp);try{await navigator.clipboard.writeText(msg(b));c.textContent='Көшірілді ✓'}catch{c.textContent='Көшіру болмады'}}
  if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Растау: жою';d.classList.add('red');d.classList.remove('ghost');return}
   try{await api('bookings/'+d.dataset.del,{method:'DELETE'});await load()}catch{d.textContent='Жойылмады'}}};
@@ -279,18 +312,65 @@ $('#clist').onchange=async e=>{const i=e.target.closest('[data-note]');if(!i)ret
  try{await api('clients',{method:'PATCH',body:JSON.stringify({phone:i.dataset.note,note:i.value})});i.style.borderColor='var(--free)'}catch{alertRow(i,'Сақталмады')}};
 $('#clist').onclick=e=>{const h=e.target.closest('[data-hist]');if(h){$('#lQ').value=h.dataset.hist;$('#lW').value='all';$('#lR').value='';show('list')}};
 
+/* leads (келушілер) */
+const dueLeads=()=>leads.filter(l=>l.status==='open'&&l.due);
+const whenTxt=t=>{const d=new Date(t);return d.getDate()+' '+MON[d.getMonth()]+', '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const leadWa=l=>'https://wa.me/'+String(l.phone).replace(/\D/g,'')+'?text='+encodeURIComponent(`Сәлеметсіз бе, ${l.name}! ${l.rn||'Мейрамхана'} әкімшісі жазып тұрмын. Біздің залды көріп кеткен едіңіз${l.date?' ('+nice(l.date)+' күнге)':''}. Шешім қабылдадыңыз ба? Сұрақтарыңыз болса, көмектесуге дайынбыз.`);
+function renderLeads(){const n=dueLeads().length;$('#ldue').hidden=!n;$('#ldue').textContent=n;
+ $('#dueAlert').innerHTML=n?`<div class="alert"><span><b>${n}</b> келушіге қайта хабарласу уақыты келді</span><button class="btn sm red" id="goLeads" type="button">Көру</button></div>`:'';
+ const w=$('#ldW').value,q=$('#ldQ').value.trim().toLowerCase();
+ const L=leads.filter(l=>(w==='open'?l.status==='open':l.status!=='open')&&(!q||(l.name+' '+l.phone).toLowerCase().includes(q)))
+  .sort((a,b)=>w==='open'?((b.due?1:0)-(a.due?1:0)||String(a.remind_at).localeCompare(String(b.remind_at))):String(b.created_at).localeCompare(String(a.created_at)));
+ $('#ldsum').innerHTML=w==='open'?`<b>${L.length}</b> белсенді келуші${n?` · <b style="color:var(--busy)">${n}</b> қазір хабарласу керек`:''}`:`<b>${L.length}</b> жабылған (соңғы 60 күн)`;
+ $('#ldlist').innerHTML=L.map(l=>{const open=l.status==='open';
+  return `<div class="bk ${open&&l.due?'due':''}"><div class="top"><b>${esc(l.name)}</b><span class="st ${l.status==='won'?'full':''}">${open?(l.due?'Қазір хабарласу керек':'Еске салу: '+esc(whenTxt(l.remind_at))):l.status==='won'?'Бронь жасады':'Бас тартты'}</span></div>
+  <div class="note">${esc(l.phone)}${l.rn?' · '+esc(l.rn):''}${l.date?' · '+esc(nice(l.date)):''}${+l.g?' · '+esc(l.g)+' адам':''}${l.reason?' · <b>'+esc(l.reason)+'</b>':''}</div>
+  <div class="note">Қосқан: ${esc(l.by_name||'')} · ${esc(whenTxt(l.created_at))}</div>
+  ${l.notes?`<div class="hist">${esc(l.notes)}</div>`:''}
+  ${open?`<div class="acts"><a class="btn sm wa" href="${esc(leadWa(l))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sm ghost" href="tel:${esc(l.phone)}">Қоңырау</a></div>
+  <div class="acts"><select data-lwhy="${l.id}" aria-label="Себебі"><option value="">Себебі…</option>${REASONS.map(x=>`<option ${x===l.reason?'selected':''}>${esc(x)}</option>`).join('')}</select>
+  <input data-lnote="${l.id}" placeholder="Не деді? (түсініктеме)" style="flex:1;min-width:180px;min-height:36px;padding:6px 10px;font-size:14px"></div>
+  <div class="acts"><button class="btn sm" data-lact="contact" data-id="${l.id}" type="button">Хабарластым — 12 сағаттан кейін еске сал</button>
+  <button class="btn sm ghost" data-lact="won" data-id="${l.id}" type="button">Бронь жасады</button><button class="btn sm ghost" data-lact="lost" data-id="${l.id}" type="button">Бас тартты</button></div>`
+  :`<div class="acts"><button class="btn sm ghost" data-lact="open" data-id="${l.id}" type="button">Қайта ашу</button></div>`}</div>`}).join('')||`<div class="empty">${w==='open'?'Белсенді келуші жоқ. Залды көріп кеткен адамды «+ Келуші қосу» арқылы енгізіңіз.':'Жабылған келуші жоқ'}</div>`;}
+$('#ldW').onchange=$('#ldQ').oninput=renderLeads;
+$('#dueAlert').onclick=e=>{if(e.target.id==='goLeads'){$('#ldW').value='open';show('lead')}};
+$('#ldlist').onclick=async e=>{const b=e.target.closest('[data-lact]');if(!b)return;const id=b.dataset.id,a=b.dataset.lact,l=leads.find(x=>String(x.id)===id);
+ const note=(document.querySelector(`[data-lnote="${id}"]`)||{}).value||'',why=(document.querySelector(`[data-lwhy="${id}"]`)||{}).value;
+ if(a==='contact'&&!note.trim()&&!why){b.textContent='Алдымен не дегенін жазыңыз';return}
+ b.disabled=true;
+ try{await api('leads/'+id,{method:'PATCH',body:JSON.stringify({action:a,note:note.trim()||(a==='won'?'Бронь жасады':a==='lost'?'Бас тартты':a==='open'?'Қайта ашылды':''),reason:why||null})});
+  await load();
+  if(a==='won'&&l){prefill={name:l.name,phone:l.phone,g:+l.g||0};if(l.date)$('#date').value=l.date;if(+l.g)$('#guests').value=l.g;show('find');}
+ }catch(x){b.disabled=false;b.textContent='Сақталмады'}};
+$('#ldAdd').onclick=()=>{$('#l-r').innerHTML=((cfg&&cfg.rests)||[]).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+ $('#l-why').innerHTML='<option value="">—</option>'+REASONS.map(x=>`<option>${esc(x)}</option>`).join('');
+ ['#l-n','#l-p','#l-d','#l-g','#l-c'].forEach(k=>$(k).value='');$('#l-err').textContent='';$('#lsheet').classList.add('on');$('#l-n').focus()};
+$('#l-x').onclick=()=>$('#lsheet').classList.remove('on');
+$('#lsheet').onclick=e=>{if(e.target.id==='lsheet')$('#l-x').onclick()};
+$('#l-ok').onclick=async()=>{const E=t=>$('#l-err').textContent=t;
+ if(!$('#l-n').value.trim()||$('#l-p').value.replace(/\D/g,'').length<10)return E('Аты мен телефонын жазыңыз.');
+ $('#l-ok').disabled=true;E('Сақталуда…');
+ try{await api('leads',{method:'POST',body:JSON.stringify({name:$('#l-n').value.trim(),phone:$('#l-p').value.trim(),r:$('#l-r').value,date:$('#l-d').value,g:+$('#l-g').value||0,reason:$('#l-why').value,note:$('#l-c').value.trim()})});
+  $('#l-x').onclick();$('#ldW').value='open';await load();show('lead')}
+ catch(x){if(x.code!=='auth')E(x.code==='contact'?'Аты мен телефонын дұрыс жазыңыз.':'Сақталмады, қайталап көріңіз.')}
+ finally{$('#l-ok').disabled=false}};
+
 /* settings */
 const dedupe=d=>{for(const r of d.rests||[]){const seen=new Set();r.menus=(r.menus||[]).filter(m=>!seen.has(m.t)&&seen.add(m.t)).map(m=>({t:m.t,p:m.p}))}return d};
 function renderSet(){const w=$('#setw');if(!draft)draft=cfg?dedupe(structuredClone(cfg)):{slots:[{id:'day',n:'Күндіз',t:'12:00–17:00'},{id:'night',n:'Кеш',t:'18:00–01:00'}],prepay:30,rests:[]};
  const inp=(p,v,ph,num)=>`<input data-p="${p}" ${num?'type="number" step="any" inputmode="decimal" data-num="1"':''} value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">`;
  w.innerHTML=(role!=='admin'?'<p class="err">Баптауды тек әкімші құпиясөзімен кірген адам сақтай алады.</p>':usersBlock())+
- `<fieldset><legend>Жалпы</legend><div class="rows">${draft.slots.map((s,i)=>`<div class="r m3">${inp(`slots.${i}.n`,s.n,'Атауы')}${inp(`slots.${i}.t`,s.t,'Уақыты')}<span></span><span></span></div>`).join('')}<label>Аванс, %${inp('prepay',draft.prepay,'30',1)}</label></div></fieldset>`+
+ `<fieldset><legend>Жалпы</legend><div class="rows">${draft.slots.map((s,i)=>`<div class="r m3">${inp(`slots.${i}.n`,s.n,'Атауы')}${inp(`slots.${i}.t`,s.t,'Уақыты')}<span></span><span></span></div>`).join('')}<div class="grid2"><label>Аванс, % (бронь ақысы 0 болса)${inp('prepay',draft.prepay,'30',1)}</label><label>Бронь ақысы, ₸ (мысалы 100000; 0 = аванс %)${inp('deposit',draft.deposit||0,'100000',1)}</label></div></div></fieldset>`+
  draft.rests.map((r,i)=>`<fieldset><legend>${esc(r.name||'Жаңа ресторан')}</legend><div class="rows">
  <div class="grid2">${inp(`rests.${i}.name`,r.name,'Ресторан атауы')}${inp(`rests.${i}.cuisine`,r.cuisine,'Асханасы')}</div>${inp(`rests.${i}.hours`,r.hours,'Жұмыс уақыты')}
  <label>Kaspi төлем сілтемесі (Kaspi Pay → Удалённая оплата → Ссылка для оплаты)${inp(`rests.${i}.kaspi`,r.kaspi||'','https://pay.kaspi.kz/...')}</label>
  <b style="margin-top:6px">Залдар: атауы · кемі · сыйымдылық</b>
  ${r.halls.map((h,j)=>`<div class="r m3">${inp(`rests.${i}.halls.${j}.n`,h.n,'Зал')}${inp(`rests.${i}.halls.${j}.min`,h.min,'Кемі',1)}${inp(`rests.${i}.halls.${j}.cap`,h.cap,'Макс',1)}<button class="x" data-rm="rests.${i}.halls.${j}" aria-label="Жою">×</button></div>`).join('')}
  <button class="btn sm ghost" data-add="rests.${i}.halls">+ зал</button>
+ <b style="margin-top:6px">Мәзір: атауы · 1 адамға баға ₸ (бос қалса — баға еркін жазылады)</b>
+ ${(r.tiers||[]).map((t,j)=>`<div class="r m2">${inp(`rests.${i}.tiers.${j}.n`,t.n,'Стандарт')}${inp(`rests.${i}.tiers.${j}.p`,t.p,'13000',1)}<button class="x" data-rm="rests.${i}.tiers.${j}" aria-label="Жою">×</button></div>`).join('')}
+ <button class="btn sm ghost" data-add="rests.${i}.tiers">+ мәзір</button>
  <b style="margin-top:6px">Іс-шара түрлері · 1 адамға ұсынылатын баға ₸</b>
  ${r.menus.map((m,j)=>`<div class="r m2">${inp(`rests.${i}.menus.${j}.t`,m.t,'Той')}${inp(`rests.${i}.menus.${j}.p`,m.p,'25000',1)}<button class="x" data-rm="rests.${i}.menus.${j}" aria-label="Жою">×</button></div>`).join('')}
  <button class="btn sm ghost" data-add="rests.${i}.menus">+ іс-шара түрі</button>
@@ -304,7 +384,7 @@ $('#setw').oninput=e=>{const p=e.target.dataset.p;if(!p)return;const [o,k]=walk(
 $('#setw').onclick=async e=>{const a=e.target.dataset.add,r=e.target.dataset.rm;
  if(a){const n=Date.now().toString(36);
   if(a==='rests')draft.rests.push({id:'r'+n,name:'',cuisine:'',hours:'',halls:[{id:'h'+n,n:'Үлкен зал',min:50,cap:200,k:1}],menus:[{t:'Той, ұзату',p:25000}],extras:[],kaspi:''});
-  else{const [o,k]=walk(a+'.x');o.push(a.endsWith('halls')?{id:'h'+n,n:'',min:10,cap:80,k:1}:a.endsWith('menus')?{t:'',p:0}:{n:'',p:0})}renderSet();}
+  else{const [o0,k0]=walk(a+'.x');if(!o0&&a.endsWith('tiers')){const [pp,kk]=walk(a);pp[kk]=[]}const [o,k]=walk(a+'.x');o.push(a.endsWith('tiers')?{n:'',p:0}:a.endsWith('halls')?{id:'h'+n,n:'',min:10,cap:80,k:1}:a.endsWith('menus')?{t:'',p:0}:{n:'',p:0})}renderSet();}
  if(r){const [o,k]=walk(r);if(e.target.dataset.sure!=='1'&&r.split('.').length===2){e.target.dataset.sure='1';e.target.textContent='Растау: жою';return}o.splice(+k,1);renderSet();}
  if(e.target.id==='s-ok'){const m=$('#s-msg');m.textContent='Сақталуда…';
   try{await api('config',{method:'PUT',body:JSON.stringify(draft)});m.textContent='Сақталды ✓';await load()}catch(x){m.textContent=x.code==='admin_only'?'Тек әкімші сақтай алады':'Сақталмады'}}};
