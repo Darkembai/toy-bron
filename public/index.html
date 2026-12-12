@@ -227,12 +227,16 @@ function openSheet(ri,hi){const r=cfg.rests[ri],h=r.halls[hi];cur={r,h,date:$('#
  if(prefill){$('#f-n').value=prefill.name||'';$('#f-p').value=prefill.phone||'';if(prefill.g)$('#f-g').value=prefill.g;prefill=null}
  $('#f-st').innerHTML=['reserved','paid','half','full'].map(k=>`<option value="${k}">${esc(STL[k])}</option>`).join('');$('#f-st').value='reserved';
  $('#f-avl').firstChild.textContent=dep()?'Төленген сома, ₸':'Аванс, ₸';
- const tiers=r.tiers||[];$('#f-tierw').hidden=!tiers.length;$('#f-tier').innerHTML=tiers.map((t,i)=>`<option value="${i}">${esc(t.n)} — ${money(t.p)}</option>`).join('');
+ fillTiers();
  $('#phones').innerHTML=clients.map(c=>`<option value="${esc(c.phone)}">${esc(c.name)}</option>`).join('');
  $('#f-pp').dataset.touched='';fillMenus();$('#f-ex').innerHTML=(r.extras||[]).map((x,i)=>`<label class="opt"><input type="checkbox" data-x="${i}" ${+x.p===0?'checked disabled':''}><span>${esc(x.n)}</span><span class="num">${+x.p===0?'кіреді':money(x.p)}</span></label>`).join('')||'<p class="note">Қосымша қызмет енгізілмеген</p>';
  $('#sheet').classList.add('on');calc();$('#f-g').focus();}
+// Мәзір: іс-шара түріне арналған деңгейлер (мысалы, «Садақа») болса — солар, әйтпесе жалпы деңгейлер
+function tiersFor(r,type){const all=(r.tiers||[]).map((t,i)=>({...t,i}));const sp=all.filter(t=>t.for&&String(type).toLowerCase().includes(String(t.for).toLowerCase()));return sp.length?sp:all.filter(t=>!t.for)}
+function fillTiers(){const L=tiersFor(cur.r,$('#f-type').value);$('#f-tierw').hidden=!L.length;$('#f-tier').innerHTML=L.map(t=>`<option value="${t.i}">${esc(t.n)} — ${money(t.p)}</option>`).join('')}
+const curTier=()=>{const v=$('#f-tier').value;return !$('#f-tierw').hidden&&v!==''?(cur.r.tiers||[])[+v]:null};
 const defP=(r,t)=>+(((r.menus||[]).find(m=>m.t===t)||{}).p)||0;
-function fillMenus(){const tiers=cur.r.tiers||[];const tp=tiers.length?+tiers[+$('#f-tier').value||0].p||0:0;const d=tp||defP(cur.r,$('#f-type').value);if(!$('#f-pp').dataset.touched)$('#f-pp').value=d||'';
+function fillMenus(){const ct=curTier();const tp=ct?+ct.p||0:0;const d=tp||defP(cur.r,$('#f-type').value);if(!$('#f-pp').dataset.touched)$('#f-pp').value=d||'';
  $('#f-pph').textContent=d?'Ұсынылатын баға: '+money(d)+' — кез келген соманы жаза аласыз':'Бағаны клиентпен келісіп жазыңыз';}
 function calc(){if(!cur)return 0;const g=+$('#f-g').value||0,pp=+$('#f-pp').value||0;
  let ex=0;document.querySelectorAll('#f-ex input:checked:not(:disabled)').forEach(i=>ex+=+cur.r.extras[i.dataset.x].p||0);
@@ -240,7 +244,7 @@ function calc(){if(!cur)return 0;const g=+$('#f-g').value||0,pp=+$('#f-pp').valu
  const pct=cfg.prepay||30,s0=$('#f-st').value;if(!$('#f-av').dataset.touched)$('#f-av').value=dep()?(s0==='reserved'?0:paidFor({av:0,total:tot},s0)):Math.round(tot*pct/100);
  $('#t-avl').textContent=dep()?'Төленді':'Аванс';$('#t-av').textContent=money($('#f-av').value)+' · қалғаны '+money(tot-(+$('#f-av').value||0));
  $('#f-gerr').textContent=g>cur.h.cap?`Бұл зал ${cur.h.cap} адамнан артық сыймайды`:(g&&g<cur.h.min?`Бұл зал кемі ${cur.h.min} адамнан қабылдайды`:'');return tot;}
-$('#f-type').onchange=()=>{fillMenus();calc()};$('#f-tier').onchange=()=>{$('#f-pp').dataset.touched='';fillMenus();calc()};['#f-g','#f-pp','#f-ex'].forEach(s=>$(s).addEventListener('input',calc));
+$('#f-type').onchange=()=>{fillTiers();$('#f-pp').dataset.touched='';fillMenus();calc()};$('#f-tier').onchange=()=>{$('#f-pp').dataset.touched='';fillMenus();calc()};['#f-g','#f-pp','#f-ex'].forEach(s=>$(s).addEventListener('input',calc));
 $('#f-pp').addEventListener('input',()=>$('#f-pp').dataset.touched=1);
 $('#f-av').oninput=()=>{$('#f-av').dataset.touched=1;calc()};$('#f-st').onchange=()=>{$('#f-av').dataset.touched='';calc()};
 $('#f-p').onchange=()=>{const c=clients.find(c=>c.phone===$('#f-p').value);if(c&&!$('#f-n').value)$('#f-n').value=c.name};
@@ -253,7 +257,7 @@ $('#f-ok').onclick=async()=>{
  if(pp<100)return E('1 адамға бағаны жазыңыз.');
  if(!$('#f-n').value.trim()||!$('#f-p').value.trim())return E('Аты мен телефонын жазыңыз.');
  calc();$('#f-ok').disabled=true;E('Сақталуда…');
- try{await api('bookings',{method:'POST',body:JSON.stringify({date:cur.date,slot:cur.slot,r:cur.r.id,h:cur.h.id,type:$('#f-type').value,g,pp,menu:(cur.r.tiers||[]).length?cur.r.tiers[+$('#f-tier').value||0].n:'',
+ try{await api('bookings',{method:'POST',body:JSON.stringify({date:cur.date,slot:cur.slot,r:cur.r.id,h:cur.h.id,type:$('#f-type').value,g,pp,menu:(curTier()||{}).n||'',
    extras:[...document.querySelectorAll('#f-ex input:checked')].map(i=>cur.r.extras[i.dataset.x].n),av:+$('#f-av').value||0,status:$('#f-st').value,
    name:$('#f-n').value.trim(),phone:$('#f-p').value.trim(),c:$('#f-c').value.trim()})});
   $('#f-x').onclick();await load();
@@ -372,8 +376,8 @@ function renderSet(){const w=$('#setw');if(!draft)draft=cfg?dedupe(structuredClo
  <b style="margin-top:6px">Залдар: атауы · кемі · сыйымдылық</b>
  ${r.halls.map((h,j)=>`<div class="r m3">${inp(`rests.${i}.halls.${j}.n`,h.n,'Зал')}${inp(`rests.${i}.halls.${j}.min`,h.min,'Кемі',1)}${inp(`rests.${i}.halls.${j}.cap`,h.cap,'Макс',1)}<button class="x" data-rm="rests.${i}.halls.${j}" aria-label="Жою">×</button></div>`).join('')}
  <button class="btn sm ghost" data-add="rests.${i}.halls">+ зал</button>
- <b style="margin-top:6px">Мәзір: атауы · 1 адамға баға ₸ (бос қалса — баға еркін жазылады)</b>
- ${(r.tiers||[]).map((t,j)=>`<div class="r m2">${inp(`rests.${i}.tiers.${j}.n`,t.n,'Стандарт')}${inp(`rests.${i}.tiers.${j}.p`,t.p,'13000',1)}<button class="x" data-rm="rests.${i}.tiers.${j}" aria-label="Жою">×</button></div>`).join('')}
+ <b style="margin-top:6px">Мәзір: атауы · 1 адамға баға ₸ · қай іс-шараға (бос = барлығына)</b>
+ ${(r.tiers||[]).map((t,j)=>`<div class="r m3">${inp(`rests.${i}.tiers.${j}.n`,t.n,'Стандарт')}${inp(`rests.${i}.tiers.${j}.p`,t.p,'13000',1)}${inp(`rests.${i}.tiers.${j}.for`,t.for||'','Тек осы іс-шараға (мыс. Садақа)')}<button class="x" data-rm="rests.${i}.tiers.${j}" aria-label="Жою">×</button></div>`).join('')}
  <button class="btn sm ghost" data-add="rests.${i}.tiers">+ мәзір</button>
  <b style="margin-top:6px">Іс-шара түрлері · 1 адамға ұсынылатын баға ₸</b>
  ${r.menus.map((m,j)=>`<div class="r m2">${inp(`rests.${i}.menus.${j}.t`,m.t,'Той')}${inp(`rests.${i}.menus.${j}.p`,m.p,'25000',1)}<button class="x" data-rm="rests.${i}.menus.${j}" aria-label="Жою">×</button></div>`).join('')}
